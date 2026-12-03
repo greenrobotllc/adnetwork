@@ -29,6 +29,12 @@ class SendRewardCallback implements ShouldQueue
 
     public function handle(): void
     {
+        $host = parse_url($this->url, PHP_URL_HOST);
+        $ip = $host !== null && filter_var($host, FILTER_VALIDATE_IP) ? $host : gethostbyname((string) $host);
+        if ($host === null || ! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            throw new RuntimeException("Reward callback URL for unit {$this->unitKey} resolves to a disallowed address");
+        }
+
         $response = Http::timeout(10)->connectTimeout(5)
             ->withUserAgent('Liberty-AdNetwork-SSV/1')
             ->withOptions(['allow_redirects' => false])
