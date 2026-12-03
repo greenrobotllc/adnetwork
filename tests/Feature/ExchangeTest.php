@@ -155,6 +155,18 @@ class ExchangeTest extends TestCase
         $this->assertNull($this->fetch());
     }
 
+    public function test_a_request_can_opt_out_of_exchange_ads(): void
+    {
+        $this->exchangeAd($this->member(10));
+        $key = $this->publisher->rotateApiKey();
+        $body = ['device_id' => self::DEVICE, 'platform' => 'macos'];
+
+        $this->postJson("/api/v1/mediation/rewarded/{$this->unit->public_key}/ad", $body + ['exchange' => false], ['Authorization' => "Bearer {$key}"])
+            ->assertNoContent();
+        $this->postJson("/api/v1/mediation/rewarded/{$this->unit->public_key}/ad", $body, ['Authorization' => "Bearer {$key}"])
+            ->assertOk()->assertJsonPath('ad.exchange', true);
+    }
+
     public function test_exchange_always_puts_both_pools_in_one_draw(): void
     {
         $this->site->update(['exchange_mode' => Site::EXCHANGE_ALWAYS]);

@@ -41,7 +41,7 @@ class RewardedServer
     public function fill(Widget $widget, RewardedRequest $req): ?array
     {
         $country = $this->geo->countryForIp($req->ip);
-        $ad = $this->selector->select($widget, $req->device(), $country);
+        $ad = $this->selector->select($widget, $req->device(), $country, exchange: $req->exchange);
         if ($ad === null || ! $ad->mediaSrc()) {
             $this->reports->bump($widget, null, ['requests' => 1]);
 

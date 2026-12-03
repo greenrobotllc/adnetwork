@@ -21,6 +21,8 @@ final readonly class RewardedRequest
         public ?string $customData,
         public ?string $ip,
         public bool $viaMediation,
+        // false: paid ads only, e.g. when an adserver has other paid sources further down its waterfall.
+        public bool $exchange = true,
     ) {}
 
     public static function rules(bool $mediation): array
@@ -33,6 +35,7 @@ final readonly class RewardedRequest
             'sdk_version' => ['nullable', 'string', 'max:40'],
             'user_id' => ['nullable', 'string', 'max:128'],
             'custom_data' => ['nullable', 'string', 'max:1024'],
+            'exchange' => ['nullable', 'boolean'],
         ] + ($mediation ? [
             'client_ip' => ['nullable', 'ip'],
             'user_agent' => ['nullable', 'string', 'max:512'],
@@ -51,6 +54,7 @@ final readonly class RewardedRequest
             // Only an authenticated adserver may speak for the viewer's IP.
             ip: $mediation ? ($data['client_ip'] ?? null) : $request->ip(),
             viaMediation: $mediation,
+            exchange: $request->boolean('exchange', true),
         );
     }
 

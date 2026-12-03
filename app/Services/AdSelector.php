@@ -43,9 +43,9 @@ class AdSelector
     /**
      * @param  callable(): float|null  $random  returns a float in (0,1]; injectable for tests
      */
-    public function select(Widget $widget, DeviceContext $device, ?string $country, ?callable $random = null): ?Ad
+    public function select(Widget $widget, DeviceContext $device, ?string $country, ?callable $random = null, bool $exchange = true): ?Ad
     {
-        foreach ($this->tiers($widget) as $funding) {
+        foreach ($this->tiers($widget, $exchange) as $funding) {
             $candidates = $this->eligible($widget, $device, $country, $funding)
                 ->limit(self::CANDIDATE_LIMIT)
                 ->get();
@@ -63,9 +63,9 @@ class AdSelector
      *
      * @return list<list<string>>
      */
-    public function tiers(Widget $widget): array
+    public function tiers(Widget $widget, bool $exchange = true): array
     {
-        if (! $widget->isRewarded()) {
+        if (! $widget->isRewarded() || ! $exchange) {
             return [[Campaign::FUNDING_CASH]];
         }
 
