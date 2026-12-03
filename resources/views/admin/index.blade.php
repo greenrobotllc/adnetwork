@@ -53,11 +53,16 @@
 
     <h4 id="credits">Exchange credits</h4>
     <p class="text-muted">Grant credits (for example to seed your own games or a new partner), or enter a negative amount to revoke. A revocation never takes a balance below zero.</p>
+    <form method="GET" action="{{ route('admin.index') }}#credits" class="form-inline" role="search">
+        <input type="search" name="member" value="{{ request('member') }}" class="form-control input-sm" placeholder="Name or email" aria-label="Find a member">
+        <button type="submit" class="btn btn-default btn-sm">Find</button>
+        @if (request('member') !== null && request('member') !== '')<a href="{{ route('admin.index') }}#credits" class="btn btn-link btn-sm">Show all</a>@endif
+    </form>
     <div class="table-responsive">
         <table class="table table-condensed">
             <thead><tr><th>Member</th><th>Credits</th><th>Grant / revoke</th></tr></thead>
             <tbody>
-            @foreach ($members as $member)
+            @forelse ($members as $member)
                 <tr>
                     <td>{{ $member->name }} <small class="text-muted">{{ $member->email }}</small></td>
                     <td>{{ \App\Services\ExchangeCredits::format($member->exchange_credit_micros) }}</td>
@@ -70,10 +75,19 @@
                         </form>
                     </td>
                 </tr>
-            @endforeach
+            @empty
+                <tr><td colspan="3" class="text-muted">No member matches.</td></tr>
+            @endforelse
             </tbody>
         </table>
     </div>
+    @if ($members->hasPages())
+        <ul class="pager">
+            @if ($members->previousPageUrl())<li class="previous"><a href="{{ $members->previousPageUrl() }}">&larr; Previous</a></li>@endif
+            <li class="text-muted">Page {{ $members->currentPage() }} of {{ $members->lastPage() }} ({{ number_format($members->total()) }} members)</li>
+            @if ($members->nextPageUrl())<li class="next"><a href="{{ $members->nextPageUrl() }}">Next &rarr;</a></li>@endif
+        </ul>
+    @endif
 
     @if ($adjustments->isNotEmpty())
         <h5>Recent adjustments</h5>

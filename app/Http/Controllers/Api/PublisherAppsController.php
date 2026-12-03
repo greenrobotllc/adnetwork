@@ -9,6 +9,7 @@ use App\Services\ExchangeCredits;
 use App\Support\PublicUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -50,10 +51,13 @@ class PublisherAppsController extends Controller
         $site = new Site(array_filter($data, fn ($v) => $v !== null));
         $site->user_id = $request->user()->id;
         $site->approval_status = config('adnetwork.auto_approve_apps') ? Site::STATUS_APPROVED : Site::STATUS_PENDING;
-        $site->save();
-        if ($site->isApproved()) {
-            $credits->grantStarter($site->user_id);
-        }
+        // One transaction: a failed starter grant must not leave an app behind for a retry to duplicate.
+        DB::transaction(function () use ($site, $credits) {
+            $site->save();
+            if ($site->isApproved()) {
+                $credits->grantStarter($site->user_id);
+            }
+        });
 
         return response()->json(['site' => $this->site($site->load('widgets'))], 201);
     }

@@ -21,7 +21,7 @@ final readonly class RewardedRequest
         public ?string $customData,
         public ?string $ip,
         public bool $viaMediation,
-        // false: paid ads only, e.g. when an adserver has other paid sources further down its waterfall.
+        // false: paid ads only (the default on the mediation route unless the adserver sends true).
         public bool $exchange = true,
     ) {}
 
@@ -54,7 +54,9 @@ final readonly class RewardedRequest
             // Only an authenticated adserver may speak for the viewer's IP.
             ip: $mediation ? ($data['client_ip'] ?? null) : $request->ip(),
             viaMediation: $mediation,
-            exchange: $request->boolean('exchange', true),
+            // Adservers that predate the exchange do not send the flag: paid only for them, so an
+            // exchange fill never cuts their waterfall short. A game asking directly has no waterfall.
+            exchange: $request->has('exchange') ? $request->boolean('exchange') : ! $mediation,
         );
     }
 

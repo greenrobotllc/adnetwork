@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\Widget;
 use App\Services\AdSelector;
 use App\Services\CampaignStatus;
+use App\Services\ExchangeCredits;
 use App\Support\DeviceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -155,16 +156,49 @@ class ExchangeTest extends TestCase
         $this->assertNull($this->fetch());
     }
 
-    public function test_a_request_can_opt_out_of_exchange_ads(): void
+    public function test_mediation_gets_exchange_ads_only_when_the_adserver_asks(): void
     {
         $this->exchangeAd($this->member(10));
         $key = $this->publisher->rotateApiKey();
         $body = ['device_id' => self::DEVICE, 'platform' => 'macos'];
+        $url = "/api/v1/mediation/rewarded/{$this->unit->public_key}/ad";
 
-        $this->postJson("/api/v1/mediation/rewarded/{$this->unit->public_key}/ad", $body + ['exchange' => false], ['Authorization' => "Bearer {$key}"])
-            ->assertNoContent();
-        $this->postJson("/api/v1/mediation/rewarded/{$this->unit->public_key}/ad", $body, ['Authorization' => "Bearer {$key}"])
+        // An adserver that predates the exchange sends no flag: paid ads only, so its waterfall carries on.
+        $this->postJson($url, $body, ['Authorization' => "Bearer {$key}"])->assertNoContent();
+        $this->postJson($url, $body + ['exchange' => false], ['Authorization' => "Bearer {$key}"])->assertNoContent();
+        $this->postJson($url, $body + ['exchange' => true], ['Authorization' => "Bearer {$key}"])
             ->assertOk()->assertJsonPath('ad.exchange', true);
+
+        // A game asking the network directly gets exchange ads unless it opts out.
+        $this->assertNotNull($this->fetch());
+        $this->getJson("/api/v1/rewarded/{$this->unit->public_key}/ad?".http_build_query($body + ['exchange' => 0]))->assertNoContent();
+    }
+
+    public function test_failed_starter_grant_leaves_the_site_pending(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $site = Site::factory()->pending()->for($this->member())->create();
+        $this->mock(ExchangeCredits::class, fn ($m) => $m->shouldReceive('grantStarter')->andThrow(new \RuntimeException('db down')));
+
+        $this->withoutExceptionHandling();
+        try {
+            $this->actingAs($admin)->post(route('admin.sites.approve', $site));
+            $this->fail('expected the grant to fail');
+        } catch (\RuntimeException) {
+        }
+        $this->assertSame(Site::STATUS_PENDING, $site->fresh()->approval_status);
+    }
+
+    public function test_admin_member_list_is_searchable_and_paginated(): void
+    {
+        $admin = User::factory()->admin()->create(['name' => 'Aaron Admin']);
+        User::factory()->count(55)->create();
+        $needle = User::factory()->create(['name' => 'Zed Needle', 'email' => 'zed@example.com']);
+
+        $this->actingAs($admin)->get(route('admin.index'))->assertOk()->assertSee('Page 1 of 2')->assertDontSee('Zed Needle');
+        $this->actingAs($admin)->get(route('admin.index', ['members_page' => 2]))->assertOk()->assertSee('Zed Needle');
+        $this->actingAs($admin)->get(route('admin.index', ['member' => 'zed@']))->assertOk()->assertSee('Zed Needle')->assertDontSee('Page 1 of');
+        $this->actingAs($admin)->get(route('admin.index', ['member' => '100%']))->assertOk()->assertSee('No member matches.');
     }
 
     public function test_exchange_always_puts_both_pools_in_one_draw(): void

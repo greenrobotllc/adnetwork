@@ -10,6 +10,7 @@ use App\Services\CampaignStatus;
 use App\Services\ExchangeCredits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -24,7 +25,7 @@ class AdminController extends Controller
         private readonly ExchangeCredits $credits,
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
         $ads = Ad::orderBy('created_at')->get()->groupBy('status');
         $sites = Site::orderBy('created_at')->get()->groupBy('approval_status');
@@ -36,7 +37,15 @@ class AdminController extends Controller
             'pending_sites' => $sites->get(Site::STATUS_PENDING, collect()),
             'approved_sites' => $sites->get(Site::STATUS_APPROVED, collect()),
             'denied_sites' => $sites->get(Site::STATUS_DENIED, collect()),
-            'members' => User::orderBy('name')->limit(500)->get(['id', 'name', 'email', 'exchange_credit_micros']),
+            'members' => User::query()
+                ->when(trim((string) $request->query('member')) !== '', function ($q) use ($request) {
+                    $term = '%'.addcslashes(trim((string) $request->query('member')), '%_\\').'%';
+                    $q->where(fn ($w) => $w->where('name', 'like', $term)->orWhere('email', 'like', $term));
+                })
+                ->orderBy('name')
+                ->paginate(50, ['id', 'name', 'email', 'exchange_credit_micros'], 'members_page')
+                ->withQueryString()
+                ->fragment('credits'),
             'adjustments' => CreditAdjustment::with(['user:id,name', 'admin:id,name'])->latest('id')->limit(25)->get(),
         ]);
     }
@@ -101,11 +110,14 @@ class AdminController extends Controller
 
     private function setSiteStatus(Site $site, string $status): RedirectResponse
     {
-        $site->forceFill(['approval_status' => $status])->save();
+        // One transaction: if the starter grant fails, the site stays as it was and can be approved again.
+        DB::transaction(function () use ($site, $status) {
+            $site->forceFill(['approval_status' => $status])->save();
 
-        if ($status === Site::STATUS_APPROVED) {
-            $this->credits->grantStarter($site->user_id);
-        }
+            if ($status === Site::STATUS_APPROVED) {
+                $this->credits->grantStarter($site->user_id);
+            }
+        });
 
         return redirect()->route('admin.index')->with('status', "Site {$status}.");
     }
