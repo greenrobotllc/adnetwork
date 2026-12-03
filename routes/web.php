@@ -1,74 +1,119 @@
 <?php
 
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AdController;
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\NewPasswordController;
+use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\BlockController;
+use App\Http\Controllers\CampaignBlockController;
+use App\Http\Controllers\CampaignController;
+use App\Http\Controllers\DepositController;
+use App\Http\Controllers\DisplayAdController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\SiteController;
+use App\Http\Controllers\StripeWebhookController;
+use App\Http\Controllers\TargetOnlyController;
+use App\Http\Controllers\WidgetController;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
+
+Route::view('/', 'welcome')->name('welcome');
+
 /*
-|--------------------------------------------------------------------------
-| Web Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider within a group which
-| contains the "web" middleware group. Now create something great!
-|
+| Authentication
 */
+Route::middleware('guest')->group(function () {
+    Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
+    Route::post('login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:login');
 
-// Route::get('/', function () {
-//     return view('welcome');
-// });
+    Route::get('register', [RegisteredUserController::class, 'create'])->name('register');
+    Route::post('register', [RegisteredUserController::class, 'store'])->middleware('throttle:register');
 
-Auth::routes();
+    Route::get('password/reset', [PasswordResetLinkController::class, 'create'])->name('password.request');
+    Route::post('password/email', [PasswordResetLinkController::class, 'store'])
+        ->middleware('throttle:password-reset')->name('password.email');
+    Route::get('password/reset/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
+    Route::post('password/reset', [NewPasswordController::class, 'store'])
+        ->middleware('throttle:password-reset')->name('password.update');
+});
 
-Route::get('/home', 'HomeController@index');
+Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
 
-Route::get('campaigns/{id}/settings', 'CampaignController@settings')->name('campaign_settings');
-Route::get('campaigns/{id}/content', 'CampaignController@content')->name('campaign_content');
+/*
+| Public ad serving. These responses are embedded cross-origin by publishers
+| (iframes / mobile SDK WebViews), see SecurityHeaders::EMBEDDABLE_ROUTES.
+| Registered before the "ads" resource so ads/{ad} does not capture them.
+| They are stateless: no session, cookies or CSRF token per impression.
+*/
+Route::withoutMiddleware([
+    EncryptCookies::class,
+    AddQueuedCookiesToResponse::class,
+    StartSession::class,
+    ShareErrorsFromSession::class,
+    PreventRequestForgery::class,
+])->group(function () {
+    Route::get('ads/randomad', [DisplayAdController::class, 'random'])->name('ads.random');
+    Route::get('ads/click', [DisplayAdController::class, 'click'])->middleware('throttle:ad-click')->name('ads.click');
+});
 
-Route::get('ads/{id}/edit', 'AdController@edit')->name('ad_edit');
+/*
+| Stripe webhook (CSRF exempt, signature verified in the controller).
+*/
+Route::post('stripe/webhook', StripeWebhookController::class)->name('stripe.webhook');
 
+/*
+| Authenticated application
+*/
+Route::middleware('auth')->group(function () {
+    Route::get('home', HomeController::class)->name('home');
 
-Route::get('sites/{id}/settings', 'SitesController@settings')->name('site_settings');
-Route::get('sites/{id}/content', 'SitesController@content')->name('site_content');
-Route::get('sites/{id}/targeting', 'SitesController@targeting')->name('site_targeting');
+    Route::get('account', [AccountController::class, 'index'])->name('account');
+    Route::post('account/api-key', [AccountController::class, 'rotateApiKey'])->name('account.api-key');
+    Route::post('account/deposit', [DepositController::class, 'store'])->name('deposits.store');
 
-Route::resource('blocks', 'BlockController');
-Route::resource('campaign_blocks', 'CampaignBlockController');
-Route::resource('targetonly', 'TargetOnlyController');
+    // Advertiser: campaigns, targeting and ads.
+    Route::resource('campaigns', CampaignController::class)->except(['edit', 'destroy']);
+    Route::controller(CampaignController::class)->prefix('campaigns/{campaign}')->name('campaigns.')->group(function () {
+        Route::get('settings', 'settings')->name('settings');
+        Route::get('content', 'content')->name('content');
+        Route::get('targeting', 'targeting')->name('targeting');
+        Route::post('targeting', 'updateTargetingMode')->name('targeting.update');
+        Route::post('ajax_enable', 'enable')->name('enable');
+        Route::post('ajax_disable', 'disable')->name('disable');
+    });
+    Route::resource('campaign_blocks', CampaignBlockController::class)->only(['store', 'destroy']);
+    Route::resource('targetonly', TargetOnlyController::class)->only(['store', 'destroy']);
 
-Route::resource('campaigns', 'CampaignController');
-Route::post('campaigns/{id}/ajax_enable', 'CampaignController@ajax_enable')->name('ajax_enable');
-Route::post('campaigns/{id}/ajax_disable', 'CampaignController@ajax_disable')->name('ajax_disable');
-Route::get('campaigns/{id}/targeting', 'CampaignController@targeting')->name('campaign_targeting');
+    Route::resource('ads', AdController::class)->except(['index']);
+    Route::post('ads/{ad}/ajax_enable', [AdController::class, 'enable'])->name('ads.enable');
+    Route::post('ads/{ad}/ajax_disable', [AdController::class, 'disable'])->name('ads.disable');
 
+    // Publisher: sites, widgets (ad units) and blocks.
+    Route::resource('sites', SiteController::class)->except(['edit']);
+    Route::controller(SiteController::class)->prefix('sites/{site}')->name('sites.')->group(function () {
+        Route::get('settings', 'settings')->name('settings');
+        Route::get('content', 'content')->name('content');
+        Route::get('targeting', 'targeting')->name('targeting');
+    });
+    Route::resource('blocks', BlockController::class)->only(['store', 'destroy']);
+    Route::resource('widgets', WidgetController::class);
+    Route::post('widgets/{widget}/secret', [WidgetController::class, 'rotateSecret'])->name('widgets.secret');
 
-Route::post('ads/{id}/ajax_enable', 'AdController@ajax_enable')->name('ajax_enable_ad');
-Route::post('ads/{id}/ajax_disable', 'AdController@ajax_disable')->name('ajax_disable_ad');
-
-
-Route::resource('adcampaigns3', 'Adcampaigns3Controller');
-
-Route::resource('adcampaigns4', 'Adcampaigns4Controller');
-
-Route::resource('sites', 'SitesController');
-
-Route::get('/', 'WelcomeController@welcome');
-
-Route::get('ads/randomad', 'DisplayAdController@random')->name('random_ad');
-Route::get('admin', 'AdminController@index')->name('admin');
-Route::get('/admin/{id}/approve', 'AdminController@approve')->name('approve');
-Route::get('/admin/{id}/deny', 'AdminController@deny')->name('deny');
-Route::get('/admin/{id}/reset', 'AdminController@reset')->name('reset');
-
-
-Route::get('/admin/{id}/approvesite', 'AdminController@approvesite')->name('approvesite');
-Route::get('/admin/{id}/denysite', 'AdminController@denysite')->name('denysite');
-Route::get('/admin/{id}/resetsite', 'AdminController@resetsite')->name('resetsite');
-
-
-Route::get('ads/click', 'DisplayAdController@click')->name('click_ad');
-Route::get('/refresh', 'RefreshController@index')->name('refresh');
-Route::resource('ads', 'AdController');
-
-Route::resource('widgets', 'WidgetController');
-Route::get('/account', 'Account@index')->name('account');
-Route::post('/charge', 'ChargeController@index')->name('charge');
-Route::get('api/publisher_reports', 'APIController@publisher_report')->name('publisher_reports');
-
+    // Network administration.
+    Route::middleware('can:admin')->prefix('admin')->name('admin.')->controller(AdminController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('ads/{ad}/approve', 'approveAd')->name('ads.approve');
+        Route::post('ads/{ad}/deny', 'denyAd')->name('ads.deny');
+        Route::post('ads/{ad}/reset', 'resetAd')->name('ads.reset');
+        Route::post('sites/{site}/approve', 'approveSite')->name('sites.approve');
+        Route::post('sites/{site}/deny', 'denySite')->name('sites.deny');
+        Route::post('sites/{site}/reset', 'resetSite')->name('sites.reset');
+    });
+});

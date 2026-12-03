@@ -1,8 +1,8 @@
 <?php
 
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
 class CreateAdsTable extends Migration
 {
@@ -28,7 +28,7 @@ class CreateAdsTable extends Migration
             $table->boolean('campaign_enabled');
 
             $table->integer('average_position')->nullable();
-            $table->enum('status', array('approved', 'denied', 'pending'));
+            $table->enum('status', ['approved', 'denied', 'pending']);
 
             $table->boolean('all_countries');
             $table->string('countries');
@@ -39,9 +39,8 @@ class CreateAdsTable extends Migration
             $table->boolean('all_operating_systems');
             $table->boolean('android_enabled');
             $table->boolean('ios_enabled');
-            
-            $table->enum('campaign_status', array('disabled', 'active', 'account_low_funds', 'campaign_reached_budget', 'no_ads', 'ads_pending_review'));
 
+            $table->enum('campaign_status', ['disabled', 'active', 'account_low_funds', 'campaign_reached_budget', 'no_ads', 'ads_pending_review']);
 
             $table->integer('bid_amount')->nullable();
 
@@ -50,9 +49,8 @@ class CreateAdsTable extends Migration
             $table->index(['status', 'campaign_status', 'enabled', 'campaign_enabled', 'desktop_enabled', 'all_countries', 'countries', 'weight', 'mobile_enabled', 'tablet_enabled', 'all_operating_systems', 'android_enabled', 'ios_enabled'], 'ad_index');
             $table->index(['status', 'campaign_status', 'enabled', 'campaign_enabled', 'desktop_enabled', 'all_countries', 'countries', 'mobile_enabled', 'tablet_enabled', 'all_operating_systems', 'android_enabled', 'ios_enabled'], 'ad_index_2');
 
-
         });
-            }
+    }
 
     /**
      * Reverse the migrations.

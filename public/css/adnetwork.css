@@ -1,0 +1,29 @@
+/* Liberty Ad Network styles (no build step required). */
+.main-nav { float: right; margin-top: 8px; }
+.balances { margin-bottom: 10px; }
+.navbar-form .btn-link { padding-top: 0; }
+.date-range input { width: auto; display: inline-block; }
+.table-actions form { display: inline; }
+.inline-form { display: inline; }
+.ad-preview { width: 718px; height: 80px; overflow: hidden; }
+.embed-code { width: 100%; max-width: 700px; height: 200px; font-family: monospace; }
+#footer {
+    position: fixed; left: 0; bottom: 0; width: 100%; height: 30px; padding: 5px;
+    text-align: center; background-color: #f8f8f8; border: 1px solid #e7e7e7;
+}
+body { padding-bottom: 50px; }
+
+.switch { position: relative; display: inline-block; width: 60px; height: 34px; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider {
+    position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+    background-color: #ccc; transition: .4s; border-radius: 34px;
+}
+.slider:before {
+    position: absolute; content: ""; height: 26px; width: 26px; left: 4px; bottom: 4px;
+    background-color: white; transition: .4s; border-radius: 50%;
+}
+input:checked + .slider { background-color: #2196F3; }
+input:focus + .slider { box-shadow: 0 0 1px #2196F3; }
+input:checked + .slider:before { transform: translateX(26px); }
+input:disabled + .slider { cursor: not-allowed; opacity: .5; }

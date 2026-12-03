@@ -1,102 +1,44 @@
 @extends('layouts.app')
 
-
-
-
-
-
 @section('content')
-<script type="text/javascript">
+<div class="container">
+    @include('campaigns.partials.tabs')
 
-	//alert('hi');
-	
-	// $( ".blacklist_or_targetonly" ).change(function() {
- //  		alert( "Handler for .change() called." );
-	// });
+    <div class="panel-heading">
+        <h2>Campaign "{{ $campaign->name }}" Block Blacklist Targeting</h2>
+    </div>
+    <div class="panel-body">
+        @include('campaigns.partials.targeting-mode', ['mode' => 'blacklist'])
 
-	// $('select').on('change', function() {
- //  		alert( this.value );
-	// })
+        <h4>Block New Publisher Sites/Apps</h4>
+        <form action="{{ route('campaign_blocks.store') }}" method="POST">
+            @csrf
+            <input type="hidden" name="campaign_id" value="{{ $campaign->id }}">
+            <div class="form-group">
+                <label for="site_id">Site ID:</label>
+                <input type="text" class="form-control" name="site_id" id="site_id" required>
+            </div>
+            <button type="submit" class="btn btn-default">Submit</button>
+        </form>
 
-</script>
- <div class="container">
-
-               
-
-                   <ul class="nav nav-tabs" style="float:left">
-              <li role="presentation" >
-                <a href="/campaigns/<?php echo $campaign->id; ?>">Performance</a>
-              </li>
-              <li role="presentation">
-                <a href="/campaigns/<?php echo $campaign->id; ?>/settings">Settings</a>
-              </li>
-              <li role="presentation"  >
-                <a href="/campaigns/<?php echo $campaign->id; ?>/content">Content</a>
-              </li>
-              <li role="presentation" class="active">
-                <a href="/campaigns/<?php echo $campaign->id; ?>/targeting" >Targeting</a>
-              </li>
-              </ul>
-		<br>
-
-
-                 <div class="panel-heading">
-					 <h2>Campaign "{{ $campaign->name }}" Block Blacklist Targeting</h2>
-					 <div class="panel-body">
-
-					<form>
-
-					<p>You can either choose to blacklist certain widgets or only target certain widgets</p>
-					 <select name="blacklist_or_targetonly" class="blacklist_or_targetonly">
-  						<option value="blacklist" selected >Blacklist</option>
-  						<option value="targetonly">Target Only</option>
-					</select>
-					<button type="submit" class="btn btn-default">Save</button>
-
-  					</form>
-
-
-
-						 <h4>Block New Publisher Sites/Apps</h4>
-						 <form action="/campaign_blocks" method="post">
-						   <div class="form-group">
-						     <label for="site_id">Site ID:</label>
-						     <input type="text" class="form-control" name="site_id" id="site_id">
-						   </div>
-
-						     <input type="hidden"  name="campaign_id" value="{{$campaign->id}}">
-
-						   <button type="submit" class="btn btn-default">Submit</button>
-					       
-						   {{ csrf_field() }}
-						   
-						 </form>
-						 
-						 <hr>
-						 <h4>Blocked Publisher Sites/Apps</h4>
-				         @foreach($blocks as $block)
-						 
-						 <table><tr>
-							 <td>
-						 {{$block->site_id}}
-					 </td><td>
-						 
-						 {{ Form::open(['method' => 'DELETE', 'route' => ['campaign_blocks.destroy', $block->id]]) }}
-						     {{ Form::submit('Delete', ['class' => 'btn btn-danger']) }}
-						 {{ Form::close() }}
-						 
-						 
-						
-						 </td>
-					 </tr>
-				 </table>
-							 </p>
-							 
-			             @endforeach
-						 
-					</div>		 
-				</div>
-			</div>
-
+        <hr>
+        <h4>Blocked Publisher Sites/Apps</h4>
+        <table class="table">
+            @forelse ($blocks as $block)
+                <tr>
+                    <td>{{ $block->site_id }}</td>
+                    <td>
+                        <form method="POST" action="{{ route('campaign_blocks.destroy', $block) }}">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            @empty
+                <tr><td>No blocked sites.</td></tr>
+            @endforelse
+        </table>
+    </div>
+</div>
 @endsection
- 

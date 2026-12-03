@@ -1,85 +1,86 @@
 @extends('layouts.app')
 
 @section('content')
-<?php use App\Sites;
-
-if (isset($_SERVER['HTTPS']) &&
-    ($_SERVER['HTTPS'] == 'on' || $_SERVER['HTTPS'] == 1) ||
-    isset($_SERVER['HTTP_X_FORWARDED_PROTO']) &&
-    $_SERVER['HTTP_X_FORWARDED_PROTO'] == 'https') {
-  $protocol = 'https://';
-}
-else {
-  $protocol = 'http://';
-}
-
-
-?>
+@php($site = $widget->site)
 <div class="container">
     <div class="row">
         <div class="col-md-8 col-md-offset-2">
             <div class="panel panel-default">
                 <div class="panel-heading"><h2>Widget "{{ $widget->name }}" Details</h2></div>
-
                 <div class="panel-body">
-                    <?php $mySite = Sites::find($widget->site_id); ?>
+                    <p><a href="{{ route('widgets.edit', $widget) }}">Edit</a> | <a href="{{ route('sites.content', $site) }}">Back to site</a></p>
+
                     <h3>Widget Details</h3>
-                    <p>Site: <?php echo $mySite->name; ?> </p>
-                    <p>Platform: <?php echo $mySite->platform; ?> </p>
-                    <?php if($mySite->platform == "android") {?>
-                    <strong>In order to be a Liberty Ads publisher on Android, you must install the free, open-source GreenRobot AdServer at <a href="https://github.com/greenrobotllc/adserver">https://github.com/greenrobotllc/adserver</a>. Once you have setup your adserver instance, use the following code in your apps to intelligently optimize your earnings.</strong>
-                    <?php } ?>
+                    <p>Widget ID: <code>{{ $widget->id }}</code></p>
+                    <p>Site: {{ $site->name }} ({{ $site->approval_status }})</p>
+                    <p>Platform: {{ \App\Models\Site::PLATFORMS[$site->platform] ?? $site->platform }}</p>
+                    @unless ($site->isApproved())
+                        <div class="alert alert-warning">Ads are served once the site has been approved.</div>
+                    @endunless
 
-                    <?php if($mySite->platform == "android") {?>
-                    <h3>Initialization Code</h3>
-                    <p>Use this code in your Application class.</p>
-                    <textarea style='width:600px; height:300px'>
-GreenRobotAds.initialize(this, "https://myadserver3.greenrobot.com/getadmobile/2");
-
-                    </textarea>
-
-                    <?php } 
-                   // echo $mySite->platform; 
-                    ?>
-
+                    @if ($widget->isRewarded())
+                        <h3>Rewarded Unit</h3>
+                        <p>Unit key: <code>{{ $widget->public_key }}</code> &middot; reward {{ $widget->reward_amount }} {{ $widget->reward_type }} &middot; up to {{ $widget->rewards_per_device_per_day }} per player per day</p>
+                        <p>Use the <a href="https://github.com/greenrobotllc/liberty-ads-sdk" rel="noopener">LibertyAds SDK</a>. To mediate with other sources, add this unit to a rewarded zone on your GreenRobot adserver instead.</p>
+<textarea class="embed-code" readonly rows="5">// Swift (macOS, iOS, Mac Catalyst)
+LibertyAds.configure(serverURL: URL(string: "{{ url('/') }}")!)
+let ad = RewardedAd(unitID: "{{ $widget->public_key }}")
+try await ad.load()
+if case .rewarded(let r) = try await ad.present() { coins += r.amount }</textarea>
+<textarea class="embed-code" readonly rows="4">// JavaScript (web, Capacitor, WebView2)
+const ad = new RewardedAd({ serverURL: '{{ url('/') }}', unitID: '{{ $widget->public_key }}' });
+await ad.load();
+const r = await ad.show(); if (r.rewarded) coins += r.reward.amount;</textarea>
+                        <details>
+                            <summary>Callback / receipt secret</summary>
+                            <p>Verifies the HMAC-SHA256 signature of reward callbacks and receipts. Keep it on your server.</p>
+                            <code style="word-break: break-all">{{ $widget->secret }}</code>
+                            <form method="POST" action="{{ route('widgets.secret', $widget) }}" onsubmit="return confirm('Rotate the secret?')">
+                                @csrf
+                                <button type="submit" class="btn btn-warning btn-xs">Rotate secret</button>
+                            </form>
+                        </details>
+                        @if ($rewardedStats)
+                            <h3>Last 7 days</h3>
+                            <table class="table table-condensed">
+                                <tr><th>Requests</th><th>Fill</th><th>Completed views</th><th>Clicks</th><th>Earnings</th></tr>
+                                <tr>
+                                    <td>{{ number_format($rewardedStats->requests) }}</td>
+                                    <td>{{ $rewardedStats->requests ? round(100 * $rewardedStats->fills / $rewardedStats->requests).'%' : '–' }}</td>
+                                    <td>{{ number_format($rewardedStats->completions) }}</td>
+                                    <td>{{ number_format($rewardedStats->clicks) }}</td>
+                                    <td>${{ number_format($rewardedStats->earnings_micros / 1_000_000, 2) }}</td>
+                                </tr>
+                            </table>
+                        @endif
+                    @else
+                    @if ($site->platform === 'android')
+                        <h3>Initialization Code</h3>
+                        <p>Use this code in your Application class.</p>
+                        <textarea class="embed-code" readonly>GreenRobotAds.initialize(this, "https://myadserver3.greenrobot.com/getadmobile/2");</textarea>
+                    @endif
 
                     <h3>Widget Code</h3>
-                    <p>Use this code where you want to install your ad view</p>
+                    <p>Use this code where you want to show your ad view.</p>
+                    @if ($site->platform === 'android')
+<textarea class="embed-code" readonly>GreenRobotAdView adView = (GreenRobotAdView) findViewById(R.id.gr_adview);
+adView.setAdUnitId("{{ $widget->id }}");</textarea>
+                    @elseif ($site->platform === 'ios')
+<textarea class="embed-code" readonly>#import "GreenRobotAdView.h"
+@@property (nonatomic, retain) GreenRobotAdView *adView;
+if (!self.adView) {
+    self.adView = [[GreenRobotAdView alloc] initWithRootViewController:self withWidgetID:@"{{ $widget->id }}"];
+}</textarea>
+                    @else
+<textarea class="embed-code" readonly><iframe width="728" height="90" scrolling="no" frameborder="0" src="{{ $adUrl }}"></iframe></textarea>
+                    @endif
 
-                    <textarea style='width:600px; height:300px'><?php if($mySite->platform == "android") {?>GreenRobotAdView adView = (GreenRobotAdView) findViewById(R.id.gr_adview);
-                        adView.setAdUnitId("<?php echo $widget->id; ?>");
-
-
-                        <?php
-                    }
-
-                    else if($mySite->platform == "ios") {
-                        ?>
-#import "GreenRobotAdView.h"
-@property (nonatomic, retain) GreenRobotAdView *adView;
-
-if(!self.adView) {
-    self.adView = [[GreenRobotAdView alloc] initWithRootViewController:self withWidgetID:@"<?php echo $widget->id; ?>"];
-}<?php
-                    }
-                    else if($mySite->platform == "web") {
-                        ?><iframe width="728px" height="90px" scrolling="no"   frameBorder="0" src="{{ $protocol}}{{Request::getHost()}}/ads/randomad?wid={{ $widget->id }}"></iframe><?php
-                    }
-                    ?></textarea>
-
-                <h3>Widget Preview</h3>
-                <iframe width="728px" height="90px"  scrolling="no" frameBorder="0" src="{{ $protocol}}{{Request::getHost()}}/ads/randomad?wid={{ $widget->id }}"></iframe>
-
+                    <h3>Widget Preview</h3>
+                    <iframe width="728" height="90" scrolling="no" frameborder="0" title="Ad preview" src="{{ $adUrl }}"></iframe>
+                    @endif
+                </div>
             </div>
         </div>
     </div>
 </div>
-</div>
-
-
-<!--     {!! var_dump($widget) !!}
--->
-
-
-
-@stop
+@endsection

@@ -1,8 +1,8 @@
 <?php
 
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
 class CreateWidgetTable extends Migration
 {
@@ -20,14 +20,10 @@ class CreateWidgetTable extends Migration
             $table->uuid('user_id');
             $table->uuid('site_id');
             $table->string('name');
-            $table->enum('status', array('approved', 'denied', 'pending'));
-
-
-
-
+            $table->enum('status', ['approved', 'denied', 'pending']);
 
         });
-            }
+    }
 
     /**
      * Reverse the migrations.

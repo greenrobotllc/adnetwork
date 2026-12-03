@@ -3,38 +3,28 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\Auth;
 
 class WidgetRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     *
-     * @return bool
-     */
-    public function authorize()
+    public function authorize(): bool
     {
-        if (Auth::check()) {
-            // The user is logged in...
-            return true;
-        }
-        else {
-            return false;
-        }
-
-
+        return $this->user() !== null;
     }
 
-
     /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array
+     * @return array<string, mixed>
      */
-    public function rules()
+    public function rules(): array
     {
         return [
-            //
+            'name' => ['required', 'string', 'min:3', 'max:191'],
+            'sid' => [$this->isMethod('post') ? 'required' : 'prohibited', 'uuid'],
+            'format' => [$this->isMethod('post') ? 'nullable' : 'prohibited', 'in:banner,rewarded'],
+            // Rewarded units only (ignored for banners).
+            'reward_type' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9_ -]+$/'],
+            'reward_amount' => ['nullable', 'integer', 'min:1', 'max:1000000'],
+            'rewards_per_device_per_day' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'callback_url' => ['nullable', 'url:https', 'max:2048'],
         ];
     }
 }

@@ -1,69 +1,35 @@
-<!--       <form class="form-horizontal" method="POST" action="{{URL::to('adzone')}}">
--->                   
- <div class="form-group">
-<label for="name" class="col-sm-2 control-label" required>Site Name</label>
-<div class="col-sm-10">
-<!--     <div><?php echo $site->name; ?></div>
- -->        <input type="text" size="10" name="name" class="form-control" id="name" placeholder="Site Name" minlength="3" maxlength="500" value="{{ $site->name }}" required>
+@csrf
 
-
-</div>
-
-
-</div>
-
-
-<div style="clear:both">
-&nbsp;
+<div class="form-group">
+    <label for="name" class="col-sm-2 control-label">Site Name</label>
+    <div class="col-sm-10">
+        <input type="text" name="name" class="form-control" id="name" minlength="3" maxlength="191" value="{{ old('name', $site->name) }}" required>
+    </div>
 </div>
 
 <div class="form-group">
-  <label for="name" class="col-sm-2 control-label" required>URL</label>
-  <div class="col-sm-10">
-    <input type="text" size="10" name="url" class="form-control" id="url" placeholder="URL" minlength="3" maxlength="500" value="{{ $site->url }}" required>
-  </div>
+    <label for="url" class="col-sm-2 control-label">URL</label>
+    <div class="col-sm-10">
+        <input type="url" name="url" class="form-control" id="url" placeholder="https://example.com" maxlength="191" value="{{ old('url', $site->url) }}" required>
+        @if ($site->exists)
+            <p class="help-block">Changing the URL or platform sends the site back for approval.</p>
+        @endif
+    </div>
 </div>
-
-
-<div style="clear:both">
-&nbsp;
-</div>
-
 
 <div class="form-group">
-  <label for="platform" class="col-sm-2 control-label" required>Platform</label>
-  <div class="col-sm-10">
-
-<?php echo Form::select('platform', array('web' => 'Web', 'ios' => 'iOS', 'android' => 'Android'), $site->platform );
-?>
-
-
-  </div>
+    <label for="platform" class="col-sm-2 control-label">Platform</label>
+    <div class="col-sm-10">
+        <select name="platform" id="platform" class="form-control">
+            @foreach (\App\Models\Site::PLATFORMS as $value => $label)
+                <option value="{{ $value }}" @selected(old('platform', $site->platform) === $value)>{{ $label }}</option>
+            @endforeach
+        </select>
+    </div>
 </div>
-
-<div style="clear:both">
-&nbsp;
-</div>
-
-
 
 <div class="form-group">
-  <div class="col-sm-offset-2 col-sm-10">
-
-    <input type="hidden" name="_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="site_id" value="{{ $site->id }}">
-
-     {{ csrf_field() }}
-
-    <button type="submit" class="btn btn-info">Save</button>
-  </div>
-
+    <div class="col-sm-offset-2 col-sm-10">
+        <button type="submit" class="btn btn-info">{{ $buttonText ?? 'Save' }}</button>
+    </div>
 </div>
-
-
-
-
-
-
-
-

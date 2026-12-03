@@ -1,13 +1,10 @@
 @extends('layouts.app')
 
 @section('content')
-
-
-<div style='background-color: white'>
-      <a href="{{$ad->url}}">
-        
-       <img src="https://s3.amazonaws.com/gradnetwork/{{ $ad->image_url }}" width=240 height=160/>
-
-        
-        <br>{{ $ad->headline }}</a></div>
-@stop
+<div class="container">
+    <h2>Ad Detail</h2>
+    <p>Status: {{ $ad->status }}</p>
+    @include('ads.partials.preview', ['ad' => $ad])
+    <p><a href="{{ route('ads.edit', $ad) }}">Edit</a> | <a href="{{ route('campaigns.content', $ad->campaign_id) }}">Back to campaign</a></p>
+</div>
+@endsection
