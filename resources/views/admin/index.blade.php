@@ -48,5 +48,49 @@
             <p>None.</p>
         @endforelse
     @endforeach
+
+    <hr>
+
+    <h4 id="credits">Exchange credits</h4>
+    <p class="text-muted">Grant credits (for example to seed your own games or a new partner), or enter a negative amount to revoke. A revocation never takes a balance below zero.</p>
+    <div class="table-responsive">
+        <table class="table table-condensed">
+            <thead><tr><th>Member</th><th>Credits</th><th>Grant / revoke</th></tr></thead>
+            <tbody>
+            @foreach ($members as $member)
+                <tr>
+                    <td>{{ $member->name }} <small class="text-muted">{{ $member->email }}</small></td>
+                    <td>{{ \App\Services\ExchangeCredits::format($member->exchange_credit_micros) }}</td>
+                    <td>
+                        <form method="POST" action="{{ route('admin.users.credits', $member) }}" class="form-inline">
+                            @csrf
+                            <input type="number" name="credits" step="0.01" min="-1000000" max="1000000" class="form-control input-sm" style="width: 110px" aria-label="Credits for {{ $member->name }}" required>
+                            <input type="text" name="note" maxlength="191" class="form-control input-sm" placeholder="Note (optional)" aria-label="Note">
+                            <button type="submit" class="btn btn-default btn-sm">Apply</button>
+                        </form>
+                    </td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    </div>
+
+    @if ($adjustments->isNotEmpty())
+        <h5>Recent adjustments</h5>
+        <table class="table table-condensed">
+            <thead><tr><th>Date</th><th>Member</th><th>Credits</th><th>Reason</th><th>By</th></tr></thead>
+            <tbody>
+            @foreach ($adjustments as $a)
+                <tr>
+                    <td>{{ $a->created_at->toDateTimeString() }}</td>
+                    <td>{{ $a->user?->name }}</td>
+                    <td>{{ $a->amount_micros > 0 ? '+' : '' }}{{ \App\Services\ExchangeCredits::format($a->amount_micros) }}</td>
+                    <td>{{ ucfirst($a->reason) }}{{ $a->note ? ': '.$a->note : '' }}</td>
+                    <td>{{ $a->admin?->name ?? 'system' }}</td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    @endif
 </div>
 @endsection

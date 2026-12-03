@@ -17,6 +17,25 @@ return [
     'publisher_revenue_share' => (float) env('ADNETWORK_PUBLISHER_REVENUE_SHARE', 0.70),
 
     /*
+    |--------------------------------------------------------------------------
+    | Ad exchange (rewarded)
+    |--------------------------------------------------------------------------
+    |
+    | An exchange campaign pays credits_per_view credits for each completed
+    | view on another member's app; that app's owner earns earn_rate of it
+    | (the rest is the network's share, which funds starter credits). Members
+    | get starter_credits once, when their first app is approved. Credits have
+    | no cash value.
+    |
+    */
+
+    'exchange' => [
+        'credits_per_view' => (float) env('ADNETWORK_EXCHANGE_CREDITS_PER_VIEW', 1),
+        'earn_rate' => (float) env('ADNETWORK_EXCHANGE_EARN_RATE', 0.8),
+        'starter_credits' => (float) env('ADNETWORK_EXCHANGE_STARTER_CREDITS', 100),
+    ],
+
+    /*
     | Advertiser balance (in cents) below which an advertiser's campaigns are
     | paused with the "account_low_funds" status.
     */

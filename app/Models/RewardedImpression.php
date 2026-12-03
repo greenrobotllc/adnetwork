@@ -25,10 +25,21 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $clicked_at
  * @property int $cost_micros
  * @property int $publisher_micros
+ * @property string $funding cash | credits | self (see FUNDING_*)
+ * @property int $credit_micros exchange credits spent by the advertiser
+ * @property int $publisher_credit_micros exchange credits earned by the publisher
  */
 class RewardedImpression extends Model
 {
     use MassPrunable;
+
+    public const FUNDING_CASH = 'cash';
+
+    /** Another member's exchange ad: paid in credits. */
+    public const FUNDING_CREDITS = 'credits';
+
+    /** The advertiser's exchange ad on their own app: free, nothing moves. */
+    public const FUNDING_SELF = 'self';
 
     protected $guarded = ['id'];
 
@@ -43,7 +54,15 @@ class RewardedImpression extends Model
             'min_view_seconds' => 'integer',
             'cost_micros' => 'integer',
             'publisher_micros' => 'integer',
+            'credit_micros' => 'integer',
+            'publisher_credit_micros' => 'integer',
         ];
+    }
+
+    /** Earns no money: an exchange or self-promotion view. */
+    public function isExchange(): bool
+    {
+        return $this->funding !== self::FUNDING_CASH;
     }
 
     /** @return BelongsTo<Widget, $this> */

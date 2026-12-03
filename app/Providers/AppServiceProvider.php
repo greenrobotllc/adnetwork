@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Campaign;
 use App\Models\User;
 use App\Services\AdAccounting;
 use App\Support\Money;
@@ -103,7 +104,9 @@ class AppServiceProvider extends ServiceProvider
             $view->with([
                 'advertiserBalance' => $user?->advertiser_balance,
                 'publisherBalance' => $user?->publisher_balance,
-                'isAdvertiser' => $user ? $user->campaigns()->exists() : false,
+                'exchangeCredits' => $user?->exchange_credit_micros,
+                // Exchange-only advertisers spend credits, so no low-balance warning for them.
+                'isAdvertiser' => $user ? $user->campaigns()->where('funding', Campaign::FUNDING_CASH)->exists() : false,
             ]);
         });
     }

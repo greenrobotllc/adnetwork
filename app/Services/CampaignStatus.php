@@ -30,6 +30,14 @@ class CampaignStatus
             return Campaign::STATUS_NO_ADS;
         }
 
+        // Exchange campaigns spend credits, not money: no funds or budget checks.
+        // Without credits they still run on the advertiser's own apps (see AdSelector).
+        if ($campaign->usesCredits()) {
+            return (clone $ads)->where('status', Ad::STATUS_APPROVED)->exists()
+                ? Campaign::STATUS_ACTIVE
+                : Campaign::STATUS_ADS_PENDING_REVIEW;
+        }
+
         // Paused when the balance cannot cover the threshold or a single click.
         if (! $advertiser || $advertiser->advertiser_balance < max($this->lowBalanceThreshold(), (int) $campaign->bid_amount)) {
             return Campaign::STATUS_LOW_FUNDS;

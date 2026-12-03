@@ -38,7 +38,7 @@
                     @endphp
                     <tr>
                         <td><a href="{{ route('campaigns.show', $c) }}">{{ $c->name }}</a></td>
-                        <td><span class="label {{ $c->isRewarded() ? 'label-success' : 'label-default' }} unit-format">{{ $c->isRewarded() ? 'Rewarded' : 'Banner' }}</span></td>
+                        <td><span class="label {{ $c->isRewarded() ? 'label-success' : 'label-default' }} unit-format">{{ $c->isRewarded() ? 'Rewarded' : 'Banner' }}</span>@if ($c->usesCredits()) <span class="label label-info unit-format">Exchange</span>@endif</td>
                         <td><a href="{{ route('campaigns.settings', $c) }}">Edit</a></td>
                         <td>{{ $c->start_date?->toDateString() }}</td>
                         <td>{{ $c->end_date?->toDateString() ?? 'N/A' }}</td>
@@ -54,12 +54,12 @@
                             </label>
                         </td>
                         <td>{{ $c->status }}</td>
-                        <td>@if ($c->isRewarded()) ${{ number_format($c->bid_cpm_micros / 1_000_000, 2) }} <small class="text-muted">CPM</small> @else $@money($c->bid_amount) <small class="text-muted">CPC</small> @endif</td>
+                        <td>@if ($c->usesCredits()) {{ \App\Services\ExchangeCredits::format(app(\App\Services\ExchangeCredits::class)->pricePerViewMicros()) }} <small class="text-muted">credit / view</small> @elseif ($c->isRewarded()) ${{ number_format($c->bid_cpm_micros / 1_000_000, 2) }} <small class="text-muted">CPM</small> @else $@money($c->bid_amount) <small class="text-muted">CPC</small> @endif</td>
                         <td>{{ number_format($impressions) }}</td>
                         <td>{{ number_format($clicks) }}</td>
                         <td>{{ $impressions > 0 ? number_format($clicks / $impressions * 100, 2) : '0' }}%</td>
-                        <td>@if ($c->isRewarded()) ${{ number_format(((int) ($r->cost_micros ?? 0)) / 1_000_000, 2) }} @else $@money($costs[$c->id] ?? 0) @endif</td>
-                        <td>$@money($c->budget_amount)</td>
+                        <td>@if ($c->usesCredits()) {{ \App\Services\ExchangeCredits::format($r->credits_spent_micros ?? 0) }} <small class="text-muted">credits</small> @elseif ($c->isRewarded()) ${{ number_format(((int) ($r->cost_micros ?? 0)) / 1_000_000, 2) }} @else $@money($costs[$c->id] ?? 0) @endif</td>
+                        <td>@if ($c->usesCredits()) <span class="text-muted">n/a</span> @else $@money($c->budget_amount) @endif</td>
                     </tr>
                 @empty
                     <tr><td colspan="13">No campaigns yet. <a href="{{ route('campaigns.create') }}">Create one</a>.</td></tr>

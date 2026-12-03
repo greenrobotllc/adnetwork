@@ -14,6 +14,11 @@ use Illuminate\Support\Facades\DB;
  */
 class PublisherUnitsController extends Controller
 {
+    /** exchange_fills earn no money (exchange or self-promotion); leave them out of eCPM. */
+    public const REPORT_FIELDS = [
+        'requests', 'fills', 'starts', 'completions', 'clicks', 'revenue_micros', 'exchange_fills', 'credits_earned_micros',
+    ];
+
     /** GET /api/v1/publisher/units */
     public function units(Request $request): JsonResponse
     {
@@ -45,9 +50,9 @@ class PublisherUnitsController extends Controller
             ->where('rewarded_daily_reports.publisher_user_id', $request->user()->id)
             ->where('report_date', $date)
             ->groupBy('widgets.public_key')
-            ->selectRaw('widgets.public_key AS `key`, SUM(requests) requests, SUM(fills) fills, SUM(starts) starts, SUM(completions) completions, SUM(clicks) clicks, SUM(publisher_micros) revenue_micros')
+            ->selectRaw('widgets.public_key AS `key`, SUM(requests) requests, SUM(fills) fills, SUM(starts) starts, SUM(completions) completions, SUM(clicks) clicks, SUM(publisher_micros) revenue_micros, SUM(exchange_fills) exchange_fills, SUM(credits_earned_micros) credits_earned_micros')
             ->get()
-            ->map(fn ($r) => ['key' => $r->key] + array_map('intval', array_intersect_key((array) $r, array_flip(['requests', 'fills', 'starts', 'completions', 'clicks', 'revenue_micros']))));
+            ->map(fn ($r) => ['key' => $r->key] + array_map('intval', array_intersect_key((array) $r, array_flip(self::REPORT_FIELDS))));
 
         return response()->json(['date' => $date, 'units' => $rows->values()]);
     }

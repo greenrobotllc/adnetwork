@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Site;
 use App\Models\Widget;
+use App\Services\ExchangeCredits;
 use App\Support\PublicUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,7 @@ class PublisherAppsController extends Controller
             'publisher' => ['name' => $user->name, 'email' => $user->email],
             'network' => ['name' => config('app.name'), 'url' => url('/')],
             'platforms' => Site::PLATFORMS,
+            'exchange' => ['credit_micros' => (int) $user->exchange_credit_micros, 'modes' => array_keys(Site::EXCHANGE_MODES)],
         ]);
     }
 
@@ -37,17 +39,21 @@ class PublisherAppsController extends Controller
     }
 
     /** POST /api/v1/publisher/sites */
-    public function storeSite(Request $request): JsonResponse
+    public function storeSite(Request $request, ExchangeCredits $credits): JsonResponse
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'min:3', 'max:191'],
             'url' => ['required', 'string', 'max:191', 'url:http,https'],
             'platform' => ['required', Rule::in(array_keys(Site::PLATFORMS))],
+            'exchange_mode' => ['nullable', Rule::in(array_keys(Site::EXCHANGE_MODES))],
         ]);
-        $site = new Site($data);
+        $site = new Site(array_filter($data, fn ($v) => $v !== null));
         $site->user_id = $request->user()->id;
         $site->approval_status = config('adnetwork.auto_approve_apps') ? Site::STATUS_APPROVED : Site::STATUS_PENDING;
         $site->save();
+        if ($site->isApproved()) {
+            $credits->grantStarter($site->user_id);
+        }
 
         return response()->json(['site' => $this->site($site->load('widgets'))], 201);
     }
@@ -105,6 +111,7 @@ class PublisherAppsController extends Controller
             'url' => $site->url,
             'platform' => $site->platform,
             'approval_status' => $site->approval_status,
+            'exchange_mode' => $site->exchange_mode,
             'units' => $site->widgets->map(fn (Widget $w) => $this->unit($w, $site))->values(),
         ];
     }

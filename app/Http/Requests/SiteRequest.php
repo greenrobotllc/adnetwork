@@ -22,6 +22,7 @@ class SiteRequest extends FormRequest
             'name' => ['required', 'string', 'min:3', 'max:191'],
             'url' => ['required', 'string', 'max:191', 'url:http,https'],
             'platform' => ['required', Rule::in(array_keys(Site::PLATFORMS))],
+            'exchange_mode' => ['sometimes', 'required', Rule::in(array_keys(Site::EXCHANGE_MODES))],
         ];
     }
 }

@@ -47,7 +47,7 @@ class CampaignController extends Controller
             ->whereIn('campaign_id', $ids)
             ->whereBetween('report_date', $range->toArray())
             ->groupBy('campaign_id')
-            ->selectRaw('campaign_id, SUM(fills) fills, SUM(completions) completions, SUM(cost_micros) cost_micros')
+            ->selectRaw('campaign_id, SUM(fills) fills, SUM(completions) completions, SUM(cost_micros) cost_micros, SUM(credits_spent_micros) credits_spent_micros')
             ->get()
             ->keyBy('campaign_id');
 

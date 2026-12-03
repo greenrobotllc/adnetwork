@@ -203,7 +203,7 @@ class RewardedAdsTest extends TestCase
         $report = $this->getJson('/api/v1/publisher/report?date='.now('UTC')->toDateString(), ['Authorization' => "Bearer {$key}"])
             ->assertOk()->json('units.0');
         $this->assertSame(['key' => $this->unit->public_key, 'requests' => 1, 'fills' => 1, 'starts' => 1,
-            'completions' => 1, 'clicks' => 0, 'revenue_micros' => 10_500], $report);
+            'completions' => 1, 'clicks' => 0, 'revenue_micros' => 10_500, 'exchange_fills' => 0, 'credits_earned_micros' => 0], $report);
 
         // Another publisher sees none of it.
         $other = User::factory()->create()->rotateApiKey();

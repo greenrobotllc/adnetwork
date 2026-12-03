@@ -62,6 +62,8 @@ class User extends Authenticatable
             'publisher_balance' => 'integer',
             'advertiser_micros_pending' => 'integer',
             'publisher_micros_pending' => 'integer',
+            'exchange_credit_micros' => 'integer',
+            'exchange_starter_granted_at' => 'datetime',
         ];
     }
 

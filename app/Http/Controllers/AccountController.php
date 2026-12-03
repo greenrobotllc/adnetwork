@@ -3,16 +3,30 @@
 namespace App\Http\Controllers;
 
 use App\Models\ApiToken;
+use App\Models\CreditAdjustment;
+use App\Models\RewardedDailyReport;
+use App\Services\ExchangeCredits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class AccountController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, ExchangeCredits $credits): View
     {
+        $user = $request->user();
+        $since = now()->subDays(29)->toDateString();
+
         return view('account.index', [
-            'user' => $request->user(),
+            'user' => $user,
+            'exchange' => [
+                'balance' => (int) $user->exchange_credit_micros,
+                'earned' => (int) RewardedDailyReport::where('publisher_user_id', $user->id)->where('report_date', '>=', $since)->sum('credits_earned_micros'),
+                'spent' => (int) RewardedDailyReport::where('advertiser_user_id', $user->id)->where('report_date', '>=', $since)->sum('credits_spent_micros'),
+                'price' => $credits->pricePerViewMicros(),
+                'earn' => $credits->earnedPerViewMicros(),
+                'adjustments' => CreditAdjustment::where('user_id', $user->id)->latest('id')->limit(10)->get(),
+            ],
             'newApiKey' => $request->session()->get('api_key'),
             'tokens' => ApiToken::query()->where('user_id', $request->user()->id)->whereNull('revoked_at')->latest()->get(),
             'apiUrl' => route('api.publisher_reports'),

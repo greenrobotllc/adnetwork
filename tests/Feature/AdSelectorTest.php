@@ -26,7 +26,7 @@ class AdSelectorTest extends TestCase
     {
         parent::setUp();
 
-        $this->selector = new AdSelector;
+        $this->selector = app(AdSelector::class);
         $this->widget = Widget::factory()->create();
     }
 

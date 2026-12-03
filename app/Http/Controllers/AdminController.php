@@ -3,18 +3,26 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ad;
+use App\Models\CreditAdjustment;
 use App\Models\Site;
+use App\Models\User;
 use App\Services\CampaignStatus;
+use App\Services\ExchangeCredits;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Ad and site review queue. Routes are behind the "admin" gate
- * (users.is_admin) and every state change is a CSRF-protected POST.
+ * Ad and site review queue, and exchange credit grants. Routes are behind
+ * the "admin" gate (users.is_admin) and every state change is a
+ * CSRF-protected POST.
  */
 class AdminController extends Controller
 {
-    public function __construct(private readonly CampaignStatus $statuses) {}
+    public function __construct(
+        private readonly CampaignStatus $statuses,
+        private readonly ExchangeCredits $credits,
+    ) {}
 
     public function index(): View
     {
@@ -28,6 +36,8 @@ class AdminController extends Controller
             'pending_sites' => $sites->get(Site::STATUS_PENDING, collect()),
             'approved_sites' => $sites->get(Site::STATUS_APPROVED, collect()),
             'denied_sites' => $sites->get(Site::STATUS_DENIED, collect()),
+            'members' => User::orderBy('name')->limit(500)->get(['id', 'name', 'email', 'exchange_credit_micros']),
+            'adjustments' => CreditAdjustment::with(['user:id,name', 'admin:id,name'])->latest('id')->limit(25)->get(),
         ]);
     }
 
@@ -61,6 +71,23 @@ class AdminController extends Controller
         return $this->setSiteStatus($site, Site::STATUS_PENDING);
     }
 
+    /** Grant (positive) or revoke (negative) exchange credits. */
+    public function adjustCredits(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate([
+            'credits' => ['required', 'numeric', 'decimal:0,2', 'between:-1000000,1000000', 'not_in:0'],
+            'note' => ['nullable', 'string', 'max:191'],
+        ]);
+
+        $applied = $this->credits->adjust($user, ExchangeCredits::toMicros((float) $data['credits']), $request->user(), $data['note'] ?? null);
+
+        $message = $applied === 0
+            ? "{$user->name} has no credits to revoke."
+            : ($applied > 0 ? 'Granted ' : 'Revoked ').ExchangeCredits::format(abs($applied))." credits for {$user->name}.";
+
+        return redirect()->route('admin.index')->with('status', $message);
+    }
+
     private function setAdStatus(Ad $ad, string $status): RedirectResponse
     {
         $ad->forceFill(['status' => $status])->save();
@@ -75,6 +102,10 @@ class AdminController extends Controller
     private function setSiteStatus(Site $site, string $status): RedirectResponse
     {
         $site->forceFill(['approval_status' => $status])->save();
+
+        if ($status === Site::STATUS_APPROVED) {
+            $this->credits->grantStarter($site->user_id);
+        }
 
         return redirect()->route('admin.index')->with('status', "Site {$status}.");
     }
