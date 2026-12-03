@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\BlockController;
 use App\Http\Controllers\CampaignBlockController;
 use App\Http\Controllers\CampaignController;
+use App\Http\Controllers\ConnectController;
 use App\Http\Controllers\DepositController;
 use App\Http\Controllers\DisplayAdController;
 use App\Http\Controllers\HomeController;
@@ -73,6 +74,11 @@ Route::post('stripe/webhook', StripeWebhookController::class)->name('stripe.webh
 */
 Route::middleware('auth')->group(function () {
     Route::get('home', HomeController::class)->name('home');
+
+    // "Connect with Liberty" for adservers (see ConnectController).
+    Route::get('connect/authorize', [ConnectController::class, 'authorizeForm'])->name('connect.authorize');
+    Route::post('connect/authorize', [ConnectController::class, 'approve'])->name('connect.approve');
+    Route::post('account/tokens/{token}/revoke', [AccountController::class, 'revokeToken'])->name('account.tokens.revoke');
 
     Route::get('account', [AccountController::class, 'index'])->name('account');
     Route::post('account/api-key', [AccountController::class, 'rotateApiKey'])->name('account.api-key');

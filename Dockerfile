@@ -1,5 +1,5 @@
 # Production image: FrankenPHP (Caddy + PHP 8.4) serving on :8080.
-# Used by the combined stack (ad-stack) or on its own:
+# Deploy with Coolify (docker-compose.yml, docs/coolify.md) or on its own:
 #   docker build -t adnetwork . && docker run --env-file .env -p 8080:8080 adnetwork
 
 FROM dunglas/frankenphp:1-php8.4-bookworm
@@ -27,4 +27,5 @@ RUN rm -f .env && composer dump-autoload --optimize --classmap-authoritative --n
 USER app
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD curl -fsS http://127.0.0.1:8080/up || exit 1
-CMD ["frankenphp", "php-server", "--listen", ":8080", "--root", "public/"]
+ENTRYPOINT ["/app/docker/entrypoint.sh"]
+CMD ["app"]
