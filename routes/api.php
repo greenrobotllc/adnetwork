@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\PublisherAppsController;
 use App\Http\Controllers\Api\PublisherReportController;
 use App\Http\Controllers\Api\PublisherUnitsController;
 use App\Http\Controllers\Api\RewardedController;
+use App\Http\Controllers\ConnectController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -30,6 +32,9 @@ Route::prefix('v1/rewarded')->name('rewarded.')->group(function () {
     });
 });
 
+// Connect flow: exchange an authorization code for a per-app token.
+Route::post('v1/connect/token', [ConnectController::class, 'token'])->middleware('throttle:connect')->name('connect.token');
+
 /*
 | Adserver integration, authenticated with the publisher API key (Bearer).
 */
@@ -39,5 +44,10 @@ Route::prefix('v1')->middleware('publisher.api')->group(function () {
     Route::middleware('throttle:publisher-api')->group(function () {
         Route::get('publisher/units', [PublisherUnitsController::class, 'units'])->name('api.publisher.units');
         Route::get('publisher/report', [PublisherUnitsController::class, 'report'])->name('api.publisher.report');
+        Route::get('publisher/me', [PublisherAppsController::class, 'me'])->name('api.publisher.me');
+        Route::get('publisher/sites', [PublisherAppsController::class, 'index'])->name('api.publisher.sites');
+        Route::post('publisher/sites', [PublisherAppsController::class, 'storeSite'])->name('api.publisher.sites.store');
+        Route::post('publisher/sites/{site}/units', [PublisherAppsController::class, 'storeUnit'])->name('api.publisher.units.store');
+        Route::delete('connect/token', [ConnectController::class, 'revokeSelf'])->name('connect.revoke');
     });
 });

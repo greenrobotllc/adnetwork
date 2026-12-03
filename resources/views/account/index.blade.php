@@ -24,6 +24,31 @@
 
         <hr>
 
+        <h4>Connected apps</h4>
+        <p>Adservers you connected with <em>Connect to Liberty</em>. Each has its own key; disconnecting one does not affect the others.</p>
+        <table class="table table-condensed">
+            <thead><tr><th>App</th><th>Connected</th><th>Last used</th><th></th></tr></thead>
+            <tbody>
+            @forelse ($tokens as $token)
+                <tr>
+                    <td>{{ $token->name }}</td>
+                    <td>{{ $token->created_at->toDateString() }}</td>
+                    <td>{{ $token->last_used_at?->diffForHumans() ?? 'never' }}</td>
+                    <td class="text-right">
+                        <form method="POST" action="{{ route('account.tokens.revoke', $token->id) }}" data-confirm="Disconnect {{ $token->name }}? Its rewarded ads stop filling from this network.">
+                            @csrf
+                            <button class="btn btn-xs btn-danger">Disconnect</button>
+                        </form>
+                    </td>
+                </tr>
+            @empty
+                <tr><td colspan="4" class="text-muted">No connected apps. On your adserver, open <em>Liberty Network</em> and choose <em>Connect</em>.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+
+        <hr>
+
         <h4>Publisher API key</h4>
         <p>One key connects a <a href="https://github.com/greenrobotllc/adserver" rel="noopener">GreenRobot adserver</a>
             (rewarded mediation, unit lists, revenue import; enter it with <code>{{ url('/') }}</code> on the adserver's

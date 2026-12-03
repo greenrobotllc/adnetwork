@@ -22,6 +22,9 @@ every click and completed rewarded view.
 
 # How to install
 
+**Coolify (recommended):** use the included `docker-compose.yml` with Coolify's Docker Compose build pack
+(app, queue worker, scheduler, MySQL); see [docs/coolify.md](docs/coolify.md). Manual install:
+
 ```sh
 composer install
 cp .env.example .env          # then edit .env (see the comments in the file)
@@ -114,6 +117,13 @@ API (see the SDK's `docs/PROTOCOL.md`):
 | `POST /api/v1/rewarded/i/{token}/start` · `/complete` · `GET …/click` | impression token | viewing |
 | `POST /api/v1/mediation/rewarded/{ru_key}/ad` | publisher API key | an adserver asks on a player's behalf |
 | `GET /api/v1/publisher/units` · `/report?date=` | publisher API key | adserver unit picker and hourly revenue import |
+| `GET /connect/authorize` · `POST /api/v1/connect/token` | publisher sign-in + PKCE | an adserver's one-click **Connect** (issues it its own token) |
+| `GET/POST /api/v1/publisher/sites` · `POST …/sites/{id}/units` · `GET /api/v1/publisher/me` | publisher API key | adserver *Set up a game*: create apps and rewarded units |
+
+**Connecting adservers.** A GreenRobot adserver's admin presses *Connect* on its *Liberty Network* page, signs in (or
+signs up) here and approves. The adserver gets its own revocable token, listed under **Connected apps** on the
+publisher's Account page, and can then create apps and rewarded units through the API. Apps created that way wait for
+admin approval like any other (`ADNETWORK_AUTO_APPROVE_APPS=true` skips that).
 
 Upload size for creatives is `ADNETWORK_MAX_MEDIA_KB` (100 MB); PHP's
 `upload_max_filesize`/`post_max_size` must allow it (the Docker image does).

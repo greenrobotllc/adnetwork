@@ -84,6 +84,7 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(30)->by('rw-dev:'.$request->input('device_id').'|'.$request->route('unit')),
             Limit::perMinute(600)->by('rw-ip:'.$request->ip()),
         ]);
+        RateLimiter::for('connect', fn (Request $request) => Limit::perMinute(20)->by('connect:'.$request->ip()));
         RateLimiter::for('rewarded-track', fn (Request $request) => Limit::perMinute(120)->by('rw-t:'.$request->ip()));
         // An adserver speaks for many players: limit per publisher and per player.
         RateLimiter::for('mediation', fn (Request $request) => [

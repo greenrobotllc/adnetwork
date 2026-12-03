@@ -45,19 +45,27 @@ class SecurityHeaders
 
         // Debug error pages rely on inline scripts; only enforce CSP otherwise.
         if (! config('app.debug') && ! $headers->has('Content-Security-Policy')) {
-            $headers->set('Content-Security-Policy', implode('; ', [
-                "default-src 'self'",
-                "script-src 'self'",
-                "style-src 'self' 'unsafe-inline'",
-                "img-src 'self' https: data:",
-                "frame-src 'self'",
-                "form-action 'self' https://checkout.stripe.com",
-                "frame-ancestors 'self'",
-                "base-uri 'self'",
-                "object-src 'none'",
-            ]));
+            // The Connect consent page posts, then redirects to the app being connected.
+            $extra = (string) $request->attributes->get('csp_form_action', '');
+            $headers->set('Content-Security-Policy', self::policy($extra !== '' ? [$extra] : []));
         }
 
         return $response;
+    }
+
+    /** @param list<string> $extraFormAction additional origins forms may submit/redirect to */
+    public static function policy(array $extraFormAction = []): string
+    {
+        return implode('; ', [
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' https: data:",
+            "frame-src 'self'",
+            trim("form-action 'self' https://checkout.stripe.com ".implode(' ', $extraFormAction)),
+            "frame-ancestors 'self'",
+            "base-uri 'self'",
+            "object-src 'none'",
+        ]);
     }
 }
