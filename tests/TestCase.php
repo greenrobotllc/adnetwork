@@ -8,6 +8,7 @@ use App\Models\Site;
 use App\Models\User;
 use App\Models\Widget;
 use App\Services\GeoLocator;
+use App\Support\PublicUrl;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
 
@@ -38,7 +39,23 @@ abstract class TestCase extends BaseTestCase
             {
                 return $this->test->fakeCountry();
             }
+
+            public function countryForIp(?string $ip): ?string
+            {
+                return $this->test->fakeCountry();
+            }
         });
+
+        // No real DNS from tests: hosts containing "internal" resolve to a private
+        // address, everything else to a public documentation-free address.
+        PublicUrl::$resolver = fn (string $host) => str_contains($host, 'internal') ? ['10.0.0.5'] : ['93.184.215.14'];
+
+    }
+
+    protected function tearDown(): void
+    {
+        PublicUrl::$resolver = null;
+        parent::tearDown();
     }
 
     public function fakeCountry(): ?string
