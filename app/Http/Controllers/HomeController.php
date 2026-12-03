@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Click;
 use App\Models\DailyAdUnitReport;
+use App\Models\RewardedDailyReport;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -25,6 +26,15 @@ class HomeController extends Controller
         $impressionsToday = (int) (clone $todayReports)->sum('impressions');
         $ctrToday = $impressionsToday > 0 ? ($clicksToday / $impressionsToday) * 100 : 0.0;
 
-        return view('home', compact('user', 'spentToday', 'earnedToday', 'clicksToday', 'impressionsToday', 'ctrToday'));
+        $utcToday = now('UTC')->toDateString();
+        $rewardedAdvertiser = RewardedDailyReport::where('advertiser_user_id', $user->id)->where('report_date', $utcToday)
+            ->selectRaw('COALESCE(SUM(completions),0) completions, COALESCE(SUM(cost_micros),0) cost_micros')->first();
+        $rewardedPublisher = RewardedDailyReport::where('publisher_user_id', $user->id)->where('report_date', $utcToday)
+            ->selectRaw('COALESCE(SUM(completions),0) completions, COALESCE(SUM(publisher_micros),0) earnings_micros')->first();
+        $hasCampaigns = $user->campaigns()->exists();
+        $hasSites = $user->sites()->exists();
+
+        return view('home', compact('user', 'spentToday', 'earnedToday', 'clicksToday', 'impressionsToday', 'ctrToday',
+            'rewardedAdvertiser', 'rewardedPublisher', 'hasCampaigns', 'hasSites'));
     }
 }

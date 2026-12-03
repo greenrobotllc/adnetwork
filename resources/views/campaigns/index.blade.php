@@ -14,17 +14,17 @@
             <table class="table table-striped table-bordered table-hover">
                 <thead>
                 <tr>
-                    <th>ID</th>
                     <th>Name</th>
+                    <th>Format</th>
                     <th>Edit</th>
                     <th>Start Date</th>
                     <th>End Date</th>
                     <th>Enabled</th>
                     <th>Status</th>
-                    <th>Bid Amount</th>
-                    <th>Impressions</th>
-                    <th>Clicks</th>
-                    <th>CTR</th>
+                    <th>Bid</th>
+                    <th>Impressions / Fills</th>
+                    <th>Clicks / Completed</th>
+                    <th>CTR / Completion</th>
                     <th>Cost</th>
                     <th>Daily Budget</th>
                 </tr>
@@ -32,12 +32,13 @@
                 <tbody>
                 @forelse ($campaigns as $c)
                     @php
-                        $impressions = (int) ($stats[$c->id]->impressions ?? 0);
-                        $clicks = (int) ($stats[$c->id]->clicks ?? 0);
+                        $r = $rewarded[$c->id] ?? null;
+                        $impressions = $c->isRewarded() ? (int) ($r->fills ?? 0) : (int) ($stats[$c->id]->impressions ?? 0);
+                        $clicks = $c->isRewarded() ? (int) ($r->completions ?? 0) : (int) ($stats[$c->id]->clicks ?? 0);
                     @endphp
                     <tr>
-                        <td>{{ $c->id }}</td>
                         <td><a href="{{ route('campaigns.show', $c) }}">{{ $c->name }}</a></td>
+                        <td><span class="label {{ $c->isRewarded() ? 'label-success' : 'label-default' }} unit-format">{{ $c->isRewarded() ? 'Rewarded' : 'Banner' }}</span></td>
                         <td><a href="{{ route('campaigns.settings', $c) }}">Edit</a></td>
                         <td>{{ $c->start_date?->toDateString() }}</td>
                         <td>{{ $c->end_date?->toDateString() ?? 'N/A' }}</td>
@@ -53,15 +54,15 @@
                             </label>
                         </td>
                         <td>{{ $c->status }}</td>
-                        <td>$@money($c->bid_amount)</td>
-                        <td>{{ $impressions }}</td>
-                        <td>{{ $clicks }}</td>
+                        <td>@if ($c->isRewarded()) ${{ number_format($c->bid_cpm_micros / 1_000_000, 2) }} <small class="text-muted">CPM</small> @else $@money($c->bid_amount) <small class="text-muted">CPC</small> @endif</td>
+                        <td>{{ number_format($impressions) }}</td>
+                        <td>{{ number_format($clicks) }}</td>
                         <td>{{ $impressions > 0 ? number_format($clicks / $impressions * 100, 2) : '0' }}%</td>
-                        <td>$@money($costs[$c->id] ?? 0)</td>
+                        <td>@if ($c->isRewarded()) ${{ number_format(((int) ($r->cost_micros ?? 0)) / 1_000_000, 2) }} @else $@money($costs[$c->id] ?? 0) @endif</td>
                         <td>$@money($c->budget_amount)</td>
                     </tr>
                 @empty
-                    <tr><td colspan="13">No campaigns yet.</td></tr>
+                    <tr><td colspan="13">No campaigns yet. <a href="{{ route('campaigns.create') }}">Create one</a>.</td></tr>
                 @endforelse
                 </tbody>
             </table>

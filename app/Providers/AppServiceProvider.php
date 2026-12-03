@@ -102,6 +102,7 @@ class AppServiceProvider extends ServiceProvider
             $view->with([
                 'advertiserBalance' => $user?->advertiser_balance,
                 'publisherBalance' => $user?->publisher_balance,
+                'isAdvertiser' => $user ? $user->campaigns()->exists() : false,
             ]);
         });
     }

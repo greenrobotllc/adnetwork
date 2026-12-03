@@ -8,6 +8,7 @@ use App\Models\Campaign;
 use App\Models\CampaignBlock;
 use App\Models\Click;
 use App\Models\DailyAdUnitReport;
+use App\Models\RewardedDailyReport;
 use App\Models\TargetOnly;
 use App\Services\CampaignStatus;
 use App\Support\DateRange;
@@ -42,7 +43,15 @@ class CampaignController extends Controller
             ->selectRaw('campaign_id, SUM(cost) as cost')
             ->pluck('cost', 'campaign_id');
 
-        return view('campaigns.index', compact('campaigns', 'stats', 'costs', 'range'));
+        $rewarded = RewardedDailyReport::query()
+            ->whereIn('campaign_id', $ids)
+            ->whereBetween('report_date', $range->toArray())
+            ->groupBy('campaign_id')
+            ->selectRaw('campaign_id, SUM(fills) fills, SUM(completions) completions, SUM(cost_micros) cost_micros')
+            ->get()
+            ->keyBy('campaign_id');
+
+        return view('campaigns.index', compact('campaigns', 'stats', 'costs', 'rewarded', 'range'));
     }
 
     public function create(): View

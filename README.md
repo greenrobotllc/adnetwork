@@ -6,8 +6,11 @@ account and run CPC banner campaigns or rewarded video campaigns, publishers add
 sites, apps and games, embed ad widgets or rewarded units, and earn a share of
 every click and completed rewarded view.
 
-![Screenshot 1](https://github.com/greenrobotllc/adnetwork/blob/master/sampleimages/image1.png)
-![Screenshot 2](https://github.com/greenrobotllc/adnetwork/blob/master/sampleimages/image2.png)
+![Landing page](sampleimages/landing.png)
+
+| Advertiser campaigns (banner and rewarded) | A rewarded ad unit for a Mac game |
+| --- | --- |
+| ![Campaigns](sampleimages/campaigns.png) | ![Rewarded unit](sampleimages/rewarded-unit.png) |
 
 # Requirements
 
@@ -42,7 +45,13 @@ campaign budgets at midnight):
 
 For local development `php artisan serve` is enough; `php artisan db:seed`
 creates demo accounts (admin@example.com, advertiser@example.com,
-publisher@example.com, password `password`) when `APP_ENV=local`.
+publisher@example.com, password `password`) when `APP_ENV=local`: a banner
+and a rewarded video campaign, a web site with a banner unit, and a macOS game
+with a rewarded unit.
+
+To run it together with a GreenRobot adserver, use
+[ad-stack](https://github.com/greenrobotllc/ad-stack)'s `scripts/dev.sh`, which
+starts both apps already connected.
 
 ## Configuration notes
 
@@ -83,7 +92,7 @@ It returns a CSV of per-widget impressions, clicks and revenue. The old
   length and the seconds after which a view is billable. Creatives are reviewed by an
   admin like banner ads.
 - **Publishers** add their game as a site (platforms include macOS and Windows), create
-  a widget with format *Rewarded*, and set the reward (e.g. 50 coins), a per-player daily
+  an ad unit with format *Rewarded*, and set the reward (e.g. 50 coins), a per-player daily
   cap and an optional HMAC-signed server callback. The unit page shows its key (`ru_…`)
   and the SDK snippet.
 - **Billing** happens when the server confirms the view: the advertiser is debited the
