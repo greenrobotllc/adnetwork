@@ -19,12 +19,19 @@ class UserFactory extends Factory
         return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
+            'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
             'advertiser_balance' => 0,
             'publisher_balance' => 0,
             'is_admin' => false,
         ];
+    }
+
+    /** A new account that has not confirmed its email yet. */
+    public function unverified(): static
+    {
+        return $this->state(fn () => ['email_verified_at' => null]);
     }
 
     public function admin(): static

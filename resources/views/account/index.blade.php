@@ -78,6 +78,60 @@
 
         <hr>
 
+        <h4 id="security">Sign-in and security</h4>
+        <div class="row">
+            <div class="col-md-6">
+                <h5>Email</h5>
+                <p>Signed in as <strong>{{ $user->email }}</strong>.</p>
+                @if ($user->pending_email)
+                    <div class="alert alert-info">
+                        Waiting for you to open the link we sent to <strong>{{ $user->pending_email }}</strong>.
+                        <form method="POST" action="{{ route('account.email.cancel') }}" class="inline-form">
+                            @csrf
+                            <button type="submit" class="btn btn-link btn-xs">Cancel</button>
+                        </form>
+                    </div>
+                @endif
+                <form method="POST" action="{{ route('account.email') }}">
+                    @csrf
+                    @method('PUT')
+                    <div class="form-group">
+                        <label for="new_email">New email</label>
+                        <input id="new_email" type="email" name="email" class="form-control" maxlength="255" required autocomplete="email">
+                    </div>
+                    <div class="form-group">
+                        <label for="email_current_password">Current password</label>
+                        <input id="email_current_password" type="password" name="current_password" class="form-control" required autocomplete="current-password">
+                    </div>
+                    <button type="submit" class="btn btn-default">Change email</button>
+                    <p class="help-block">We send a link to the new address; your email changes when you open it.</p>
+                </form>
+            </div>
+            <div class="col-md-6">
+                <h5>Password</h5>
+                <form method="POST" action="{{ route('account.password') }}">
+                    @csrf
+                    @method('PUT')
+                    <div class="form-group">
+                        <label for="password_current">Current password</label>
+                        <input id="password_current" type="password" name="current_password" class="form-control" required autocomplete="current-password">
+                    </div>
+                    <div class="form-group">
+                        <label for="password_new">New password</label>
+                        <input id="password_new" type="password" name="password" class="form-control" required minlength="10" maxlength="1024" autocomplete="new-password">
+                    </div>
+                    <div class="form-group">
+                        <label for="password_confirm">Confirm new password</label>
+                        <input id="password_confirm" type="password" name="password_confirmation" class="form-control" required autocomplete="new-password">
+                    </div>
+                    <button type="submit" class="btn btn-default">Change password</button>
+                    <p class="help-block">Signs out your other devices.</p>
+                </form>
+            </div>
+        </div>
+
+        <hr>
+
         <h4>Publisher API key</h4>
         <p>One key connects a <a href="https://github.com/greenrobotllc/adserver" rel="noopener">GreenRobot adserver</a>
             (rewarded mediation, unit lists, revenue import; enter it with <code>{{ url('/') }}</code> on the adserver's

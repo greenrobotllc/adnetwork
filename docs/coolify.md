@@ -20,7 +20,7 @@ Coolify generates the database user and passwords (`SERVICE_USER_MYSQL`, `SERVIC
 | Variable | |
 | --- | --- |
 | `APP_KEY` | Recommended. Generate with `echo "base64:$(openssl rand -base64 32)"`. If empty, one is created on first start and kept in the storage volume (`storage/app/.app_key`): back it up, it encrypts stored credentials. |
-| `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | Password reset and notifications (`log` by default). |
+| `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | **Required in production:** new accounts confirm their email before they can use the network, and password reset and email changes also go by email. With `log` (the default) nothing is delivered. SendGrid example: `MAIL_MAILER=smtp`, `MAIL_HOST=smtp.sendgrid.net`, `MAIL_PORT=587`, `MAIL_USERNAME=apikey`, `MAIL_PASSWORD=` a Mail Send–only API key, and a `MAIL_FROM_ADDRESS` on a domain authenticated in SendGrid. Emails are sent by the `worker` service and retried on errors. |
 | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET` | Advertiser deposits (Stripe Checkout). Add a webhook to `https://<domain>/stripe/webhook` for `checkout.session.completed` and `checkout.session.async_payment_succeeded`. |
 | `ADNETWORK_PUBLISHER_REVENUE_SHARE` | Publisher share, default `0.70`. |
 | `ADNETWORK_AUTO_APPROVE_APPS` | `true` to serve ads on apps created through *Connect* without admin review (default `false`). |

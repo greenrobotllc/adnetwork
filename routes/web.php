@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AccountSecurityController;
 use App\Http\Controllers\AdController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
@@ -70,10 +72,30 @@ Route::withoutMiddleware([
 Route::post('stripe/webhook', StripeWebhookController::class)->name('stripe.webhook');
 
 /*
-| Authenticated application
+| Signed in, email not necessarily confirmed yet: confirming it, or fixing a
+| mistyped address.
 */
 Route::middleware('auth')->group(function () {
+    Route::get('email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
+    Route::get('email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+        ->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
+    Route::post('email/verification-notification', [EmailVerificationController::class, 'send'])
+        ->middleware('throttle:6,1')->name('verification.send');
+
+    Route::put('account/email', [AccountSecurityController::class, 'requestEmailChange'])
+        ->middleware('throttle:6,1')->name('account.email');
+    Route::get('account/email/confirm/{user}/{hash}', [AccountSecurityController::class, 'confirmEmailChange'])
+        ->middleware(['signed', 'throttle:6,1'])->name('account.email.confirm');
+});
+
+/*
+| Authenticated application (confirmed email)
+*/
+Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('home', HomeController::class)->name('home');
+    Route::put('account/password', [AccountSecurityController::class, 'updatePassword'])
+        ->middleware('throttle:6,1')->name('account.password');
+    Route::post('account/email/cancel', [AccountSecurityController::class, 'cancelEmailChange'])->name('account.email.cancel');
 
     // "Connect with Liberty" for adservers (see ConnectController).
     Route::get('connect/authorize', [ConnectController::class, 'authorizeForm'])->name('connect.authorize');
