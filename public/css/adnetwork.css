@@ -1,5 +1,40 @@
 /* Liberty Ad Network styles (no build step required). */
 .main-nav { float: right; margin-top: 8px; }
+/* Wider screens: the account links get their own row under the tabs, right-aligned. */
+@media (min-width: 768px) {
+    .navbar .main-nav + .navbar-right { clear: right; }
+}
+
+/* Phones: the tabs wrap, so stop floating them. Otherwise the account row below (position: relative,
+   not floated) is laid over the second row of tabs and takes their taps. */
+@media (max-width: 767px) {
+    .navbar .main-nav {
+        float: none; clear: both; display: flex; flex-wrap: wrap; gap: 4px;
+        margin: 0 0 8px; border-bottom: 0;
+    }
+    /* Bootstrap's clearfix pseudo-elements would be flex items here. */
+    .navbar .main-nav::before, .navbar .main-nav::after,
+    .navbar .navbar-right::before, .navbar .navbar-right::after { display: none; }
+    .navbar .main-nav > li { float: none; margin: 0; }
+    .navbar .main-nav > li > a,
+    .navbar .main-nav > li.active > a,
+    .navbar .main-nav > li.active > a:hover,
+    .navbar .main-nav > li.active > a:focus {
+        margin: 0; padding: 8px 10px; border: 1px solid transparent; border-radius: 4px; font-size: 13px;
+    }
+    .navbar .main-nav > li.active > a,
+    .navbar .main-nav > li.active > a:hover,
+    .navbar .main-nav > li.active > a:focus { background-color: #fff; border-color: #ddd; color: #555; }
+    .navbar .navbar-right {
+        clear: both; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        margin: 0 0 8px; padding-top: 4px; border-top: 1px solid #e7e7e7;
+    }
+    .navbar .navbar-right > li { float: none; }
+    .navbar .navbar-right > li > a { padding: 8px 10px; }
+    .navbar .navbar-right .navbar-text { margin: 0; padding: 8px 10px; }
+    .navbar .navbar-right .navbar-form { margin: 0; padding: 0; border: 0; box-shadow: none; }
+    .navbar .navbar-right .navbar-form .btn-link { padding: 8px 10px; }
+}
 .balances { margin-bottom: 10px; }
 .navbar-form .btn-link { padding-top: 0; }
 .date-range input { width: auto; display: inline-block; }
