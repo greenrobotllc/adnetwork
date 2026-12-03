@@ -62,7 +62,7 @@
 
     @auth
         <div class="container text-center balances">
-            @if ($advertiserBalance <= 0)
+            @if ($isAdvertiser && $advertiserBalance <= 0)
                 <p>Low account balance. <a href="{{ route('account') }}">Deposit funds</a> to continue advertising.</p>
             @endif
             <p>

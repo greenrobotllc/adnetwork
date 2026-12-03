@@ -3,25 +3,37 @@
 @section('content')
 <div class="container">
     <div class="row">
-        <div class="col-md-8 col-md-offset-2">
+        <div class="col-md-10 col-md-offset-1">
             <div class="panel panel-default">
                 <div class="panel-heading"><h2>Dashboard</h2></div>
                 <div class="panel-body">
+                    @unless ($hasCampaigns || $hasSites)
+                        <div class="alert alert-info">
+                            <strong>Welcome!</strong>
+                            Advertisers: <a href="{{ route('campaigns.create') }}">create a campaign</a> (banner or rewarded video) and
+                            <a href="{{ route('account') }}">add funds</a>.
+                            Publishers and game developers: <a href="{{ route('sites.create') }}">add your site or app</a>, then create an ad unit.
+                        </div>
+                    @endunless
                     <div class="row">
                         <div class="col-sm-6">
-                            <h3>Advertiser Stats</h3>
-                            <p>Available Balance: <strong>$@money($user->advertiser_balance)</strong></p>
-                            <p>Spend Today: <strong>$@money($spentToday)</strong></p>
-                            <p>Average CTR Today: <strong>{{ number_format($ctrToday, 2) }}%</strong></p>
-                            <p>Ad Clicks Today: <strong>{{ $clicksToday }}</strong></p>
-                            <p>Ad Impressions Today: <strong>{{ $impressionsToday }}</strong></p>
+                            <h3>Advertiser <small>today</small></h3>
+                            <p>Available balance: <strong>$@money($user->advertiser_balance)</strong></p>
+                            <p>Spend: <strong>$@money($spentToday + intdiv((int) $rewardedAdvertiser->cost_micros, 10000))</strong>
+                                <small class="text-muted">(clicks $@money($spentToday), rewarded views ${{ number_format($rewardedAdvertiser->cost_micros / 1_000_000, 2) }})</small></p>
+                            <p>Banner impressions / clicks: <strong>{{ $impressionsToday }}</strong> / <strong>{{ $clicksToday }}</strong>
+                                <small class="text-muted">({{ number_format($ctrToday, 2) }}% CTR)</small></p>
+                            <p>Completed rewarded views: <strong>{{ number_format((int) $rewardedAdvertiser->completions) }}</strong></p>
                         </div>
                         <div class="col-sm-6">
-                            <h3>Publisher Stats</h3>
-                            <p>Unpaid Earnings: <strong>$@money($user->publisher_balance)</strong></p>
-                            <p>Earned Today: <strong>$@money($earnedToday)</strong></p>
+                            <h3>Publisher <small>today</small></h3>
+                            <p>Unpaid earnings: <strong>$@money($user->publisher_balance)</strong></p>
+                            <p>Earned: <strong>${{ number_format(($earnedToday * 10000 + $rewardedPublisher->earnings_micros) / 1_000_000, 2) }}</strong>
+                                <small class="text-muted">(clicks $@money($earnedToday), rewarded views ${{ number_format($rewardedPublisher->earnings_micros / 1_000_000, 2) }})</small></p>
+                            <p>Completed rewarded views: <strong>{{ number_format((int) $rewardedPublisher->completions) }}</strong></p>
                         </div>
                     </div>
+                    <p class="text-muted small">Rewarded numbers use UTC days.</p>
                 </div>
             </div>
         </div>

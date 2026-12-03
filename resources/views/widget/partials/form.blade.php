@@ -6,7 +6,7 @@
 </div>
 
 <div class="form-group">
-    <label for="name" class="col-sm-2 control-label">Widget Name</label>
+    <label for="name" class="col-sm-2 control-label">Name</label>
     <div class="col-sm-10">
         <input type="text" name="name" class="form-control" id="name" minlength="3" maxlength="191" value="{{ old('name', $widget->name) }}" required>
     </div>

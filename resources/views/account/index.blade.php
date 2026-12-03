@@ -24,7 +24,10 @@
 
         <hr>
 
-        <h4>Publisher Reporting API</h4>
+        <h4>Publisher API key</h4>
+        <p>One key connects a <a href="https://github.com/greenrobotllc/adserver" rel="noopener">GreenRobot adserver</a>
+            (rewarded mediation, unit lists, revenue import; enter it with <code>{{ url('/') }}</code> on the adserver's
+            <em>Liberty Network</em> page) and the reporting API below.</p>
         <p>User ID: <code>{{ $user->id }}</code></p>
 
         @if ($newApiKey)

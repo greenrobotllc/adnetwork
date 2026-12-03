@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\SiteRequest;
 use App\Models\Block;
 use App\Models\DailyAdUnitReport;
+use App\Models\RewardedDailyReport;
 use App\Models\Site;
 use App\Models\Widget;
 use App\Services\AdAccounting;
@@ -66,8 +67,16 @@ class SiteController extends Controller
             ->get();
 
         $accounting = $this->accounting;
+        $hasRewarded = $site->widgets()->where('format', Widget::FORMAT_REWARDED)->exists();
+        $rewarded = $hasRewarded ? RewardedDailyReport::query()
+            ->join('widgets', 'widgets.id', '=', 'rewarded_daily_reports.widget_id')
+            ->where('widgets.site_id', $site->id)
+            ->whereBetween('report_date', $range->toArray())
+            ->groupBy('report_date')->orderBy('report_date')
+            ->selectRaw('report_date, SUM(requests) requests, SUM(fills) fills, SUM(completions) completions, SUM(rewarded_daily_reports.clicks) clicks, SUM(publisher_micros) earnings_micros')
+            ->get() : null;
 
-        return view('sites.show', compact('site', 'reports', 'range', 'accounting'));
+        return view('sites.show', compact('site', 'reports', 'range', 'accounting', 'rewarded'));
     }
 
     public function settings(Site $site): View
@@ -121,7 +130,15 @@ class SiteController extends Controller
             ->get()
             ->keyBy('publisher_widget_id');
 
-        return view('sites.content', compact('site', 'widgets', 'stats', 'range'));
+        $rewardedStats = RewardedDailyReport::query()
+            ->whereIn('widget_id', $widgets->where('format', Widget::FORMAT_REWARDED)->modelKeys())
+            ->whereBetween('report_date', $range->toArray())
+            ->groupBy('widget_id')
+            ->selectRaw('widget_id, SUM(completions) completions, SUM(publisher_micros) earnings_micros')
+            ->get()
+            ->keyBy('widget_id');
+
+        return view('sites.content', compact('site', 'widgets', 'stats', 'rewardedStats', 'range'));
     }
 
     public function targeting(Site $site): View
