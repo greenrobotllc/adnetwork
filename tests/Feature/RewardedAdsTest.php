@@ -260,4 +260,15 @@ class RewardedAdsTest extends TestCase
         // Someone else cannot see the unit or its secret.
         $this->actingAs(User::factory()->create())->get(route('widgets.show', $unit))->assertForbidden();
     }
+
+    public function test_callback_urls_on_private_addresses_are_rejected_when_saved(): void
+    {
+        $this->actingAs($this->publisher);
+        foreach (['https://10.0.0.1/cb', 'https://db.internal/rewards', 'https://localhost/cb'] as $url) {
+            $this->put(route('widgets.update', $this->unit), ['name' => 'Gold', 'callback_url' => $url])
+                ->assertSessionHasErrors('callback_url');
+        }
+        $this->put(route('widgets.update', $this->unit), ['name' => 'Gold', 'callback_url' => 'https://api.mygame.example/rewards'])
+            ->assertSessionHasNoErrors();
+    }
 }

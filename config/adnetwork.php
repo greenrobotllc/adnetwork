@@ -47,6 +47,10 @@ return [
     'max_image_kb' => (int) env('ADNETWORK_MAX_IMAGE_KB', 2048),
 
     // Largest rewarded video / image upload (KB). PHP's upload_max_filesize must allow it.
+    // Reward callbacks may only reach public https addresses (SSRF guard).
+    // Set true only for local development against a game server on your machine.
+    'reward_callbacks_allow_private' => (bool) env('REWARD_CALLBACKS_ALLOW_PRIVATE', false),
+
     'max_media_kb' => (int) env('ADNETWORK_MAX_MEDIA_KB', 102400),
 
     /*
