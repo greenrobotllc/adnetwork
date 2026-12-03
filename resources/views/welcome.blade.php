@@ -62,8 +62,7 @@
     Open source:
     <a href="https://github.com/greenrobotllc/adnetwork" rel="noopener">ad network</a> ·
     <a href="https://github.com/greenrobotllc/adserver" rel="noopener">adserver</a> ·
-    <a href="https://github.com/greenrobotllc/liberty-ads-sdk" rel="noopener">game SDK</a> ·
-    <a href="https://github.com/greenrobotllc/ad-stack" rel="noopener">deploy</a>
+    <a href="https://github.com/greenrobotllc/liberty-ads-sdk" rel="noopener">game SDK</a>
 </footer>
 </body>
 </html>

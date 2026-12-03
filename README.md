@@ -52,9 +52,10 @@ publisher@example.com, password `password`) when `APP_ENV=local`: a banner
 and a rewarded video campaign, a web site with a banner unit, and a macOS game
 with a rewarded unit.
 
-To run it together with a GreenRobot adserver, use
-[ad-stack](https://github.com/greenrobotllc/ad-stack)'s `scripts/dev.sh`, which
-starts both apps already connected.
+To run it together with a GreenRobot adserver, check out
+[adserver](https://github.com/greenrobotllc/adserver) next to this repository
+and run `./scripts/dev-with-network.sh` there: it starts both apps already
+connected, with demo data.
 
 ## Configuration notes
 
