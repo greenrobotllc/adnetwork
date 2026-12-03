@@ -87,7 +87,13 @@ class PublisherAppsController extends Controller
         $widget->status = 'approved';
         $widget->save();
 
-        return response()->json(['unit' => $this->unit($widget, $model)], 201);
+        $unit = $this->unit($widget, $model);
+        if ($widget->isRewarded()) {
+            // Shown once, to the unit's owner: verifies callback signatures and receipts.
+            $unit['callback_secret'] = $widget->secret;
+        }
+
+        return response()->json(['unit' => $unit], 201);
     }
 
     /** @return array<string, mixed> */

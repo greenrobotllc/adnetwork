@@ -119,8 +119,10 @@ class ConnectTest extends TestCase
         ], $auth)->assertCreated()->json('unit');
         $this->assertMatchesRegularExpression('/^ru_[a-z0-9]{20}$/', $unit['key']);
         $this->assertSame([false, 'gold', 100], [$unit['approved'], $unit['reward_type'], $unit['reward_amount']]);
+        $this->assertSame(Widget::query()->where('public_key', $unit['key'])->sole()->secret, $unit['callback_secret']);
 
-        $this->getJson('/api/v1/publisher/sites', $auth)->assertJsonPath('sites.0.units.0.key', $unit['key']);
+        $this->getJson('/api/v1/publisher/sites', $auth)->assertJsonPath('sites.0.units.0.key', $unit['key'])
+            ->assertJsonMissingPath('sites.0.units.0.callback_secret'); // only in the create response
 
         // Validation and ownership.
         $this->postJson('/api/v1/publisher/sites', ['name' => 'X', 'url' => 'nope', 'platform' => 'toaster'], $auth)
