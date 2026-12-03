@@ -1,0 +1,30 @@
+# Production image: FrankenPHP (Caddy + PHP 8.4) serving on :8080.
+# Used by the combined stack (ad-stack) or on its own:
+#   docker build -t adnetwork . && docker run --env-file .env -p 8080:8080 adnetwork
+
+FROM dunglas/frankenphp:1-php8.4-bookworm
+RUN install-php-extensions pdo_mysql redis intl zip gd bcmath opcache pcntl
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+ENV SERVER_NAME=:8080 \
+    APP_ENV=production \
+    APP_DEBUG=false \
+    LOG_CHANNEL=stderr \
+    COMPOSER_ALLOW_SUPERUSER=1
+# Rewarded video uploads go up to ADNETWORK_MAX_MEDIA_KB (100 MB by default).
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+ && printf 'expose_php=Off\nupload_max_filesize=110M\npost_max_size=110M\nmemory_limit=256M\nopcache.validate_timestamps=0\n' > "$PHP_INI_DIR/conf.d/app.ini"
+
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
+COPY . .
+RUN rm -f .env && composer dump-autoload --optimize --classmap-authoritative --no-dev \
+ && php artisan package:discover \
+ && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs storage/app/public \
+ && useradd --system --uid 10001 app \
+ && chown -R app:app storage bootstrap/cache /data /config
+
+USER app
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s CMD curl -fsS http://127.0.0.1:8080/up || exit 1
+CMD ["frankenphp", "php-server", "--listen", ":8080", "--root", "public/"]

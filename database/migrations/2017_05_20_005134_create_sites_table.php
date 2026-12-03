@@ -1,8 +1,8 @@
 <?php
 
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
 class CreateSitesTable extends Migration
 {
@@ -20,17 +20,12 @@ class CreateSitesTable extends Migration
             $table->timestamps();
             $table->uuid('user_id');
             $table->string('name');
-            $table->enum('platform', array('web', 'ios', 'android'));
+            $table->enum('platform', ['web', 'ios', 'android']);
             $table->string('url');
-            $table->enum('approval_status', array('approved', 'denied', 'pending'));
-
-
-
-
+            $table->enum('approval_status', ['approved', 'denied', 'pending']);
 
         });
     }
-
 
     /**
      * Reverse the migrations.

@@ -1,230 +1,136 @@
-<?php namespace App\Http\Controllers;
+<?php
 
-use App\Http\Requests;
-use App\Http\Controllers\Controller;
-use App\Ad;
-use App\Click;
-use App\Widget;
-use App\Sites;
-use App\User;
-use App\Campaign;
-use App\DailyAdUnitReport;
-use App\Http\Requests\AdsRequest;
+namespace App\Http\Controllers;
 
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Request;
-use Illuminate\Support\Facades\Auth;
-use Jenssegers\Agent\Agent;
+use App\Http\Requests\AdRequest;
+use App\Models\Ad;
+use App\Models\Campaign;
+use App\Services\CampaignStatus;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class AdController extends Controller
 {
-    public function __construct()
+    public function __construct(private readonly CampaignStatus $statuses) {}
+
+    public function create(Request $request): View
     {
-        $this->middleware('auth');
-    }
+        $campaign = Campaign::findOrFail((string) $request->query('cid'));
+        $this->authorize('update', $campaign);
 
-
-    /**
-     * Display a listing of the resource.
-     *
-     * @return Response
-     */
-    public function index()
-    {
-        $ads = Ad::all();
-        return view('ads.index', compact('ads'));
-    }
-
-
-
-    public function ajax_enable($c)
-    {
-        $ad = Ad::findOrFail($c);
-        $user_id = Auth::id();
-        if ($ad->user_id != $user_id) {
-            exit("Not authorized");
-        }
-        //$ads = Ad::where('campaign_id', $campaign->id)->get();
-        //print_r($ads);
-        // foreach($ads as $ad) {
-        //     $ad->campaign_enabled=1;
-        //     $ad->save();
-        // }
-        $ad->enabled=1;
-        $ad->save();
-        echo("enabled");
-    }
-    
-    public function ajax_disable($c)
-    {
-        $ad = Ad::findOrFail($c);
-        $user_id = Auth::id();
-        if ($ad->user_id != $user_id) {
-            exit("Not authorized");
-        }
-        // $ads = Ad::where('campaign_id', $campaign->id)->get();
-        // print_r($ads);
-        // foreach($ads as $ad) {
-        //     $ad->campaign_enabled=0;
-        //     $ad->save();
-        // }
-
-        $ad->enabled=0;
-        $ad->save();
-
-        echo("disabled");
-    }
-
-
-
-
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return Response
-     */
-    public function show($id)
-    {
-        $ad = Ad::findOrFail($id);
-        $user_id = Auth::id();
-        if ($ad->user_id != $user_id) {
-            exit("Not authorized");
-        }
-        return view('ads.show', compact('ad'));
-    }
-
-    
-
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return Response
-     */
-    public function create()
-    {
-        $cid =Request::get('cid');
-        $campaign = Campaign::findOrFail($cid);
-        $ad = new \stdClass();
-        $ad->campaign_id=$cid;
-        $ad->url="";
-        $ad->headline="";
-        $ad->brand_name="";
+        $ad = new Ad;
 
         return view('ads.create', compact('campaign', 'ad'));
     }
 
-
-
-
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  AdsRequest $request
-     * @return Response
-     */
-    public function store(AdsRequest $request)
+    public function store(AdRequest $request): RedirectResponse
     {
-        $request['user_id']=  Auth::id();
+        $campaign = Campaign::findOrFail($request->validated('campaign_id'));
+        $this->authorize('update', $campaign);
 
-        $path = $request->file('image')->store('images', 's3');
-        $request['image_url']=  $path;
-        $request['enabled']=  true;
-        $request['status']= "pending";
-        $cid=$request['campaign_id'];
-        $campaign=Campaign::findOrFail($cid);
-        $campaign_status = $campaign->status;
-        if ($campaign_status == "no_ads") {
-            $campaign->status="ads_pending_review";
-            $campaign->save();
+        $ad = new Ad($request->safe()->only(['url', 'headline', 'brand_name']));
+        if ($request->hasFile('image')) {
+            $ad->image_url = $request->file('image')->store('images', config('filesystems.default'));
         }
-        $request['campaign_enabled'] = $campaign->enabled;
-        $request['campaign_status'] = $campaign->status;
-        $request['all_countries'] = $campaign->all_countries;
-        $request['countries'] = $campaign->countries;
-        $request['all_devices'] = $campaign->all_devices;
-        $request['desktop_enabled'] = $campaign->desktop_enabled;
-        $request['mobile_enabled'] = $campaign->mobile_enabled;
-        $request['tablet_enabled'] = $campaign->tablet_enabled;
-        $request['all_operating_systems'] = $campaign->all_operating_systems;
-        $request['android_enabled'] = $campaign->android_enabled;
-        $request['ios_enabled'] = $campaign->ios_enabled;
-        $request['bid_amount'] = $campaign->bid_amount;
-        $ad = Ad::create($request->all());
-        // dd($ad);
+        $this->fillRewarded($request, $ad, $campaign);
+        $ad->user_id = $request->user()->id;
+        $ad->campaign_id = $campaign->id;
+        $ad->status = Ad::STATUS_PENDING;
+        $ad->enabled = true;
+        $ad->fillFromCampaign($campaign)->save();
 
-        //       $db = DailyAdUnitReport::firstOrNew(['ad_unit_id'=>$ad->id, 'report_date'=>$date, 'publisher_widget_id' => $wid,
-        // 		'campaign_id'=> $ad->campaign_id, 'site_id' =>$site_id, 'publisher_user_id' => $publisher_user_id, 'advertiser_user_id' => $advertiser_user_id]);
+        $this->statuses->refresh($campaign);
 
-
-        return redirect("/campaigns/$cid/content");
+        return redirect()->route('campaigns.content', $campaign)
+            ->with('status', 'Ad submitted for review.');
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return Response
-     */
-    public function edit($id)
+    public function show(Ad $ad): View
     {
-        $ad = Ad::findOrFail($id);
-        $user_id = Auth::id();
-        if ($ad->user_id != $user_id) {
-            exit("Not authorized");
-        }
-        $campaign_id=$ad->campaign_id;
-        $campaign=Campaign::findOrFail($campaign_id);
+        $this->authorize('view', $ad);
+
+        return view('ads.show', compact('ad'));
+    }
+
+    public function edit(Ad $ad): View
+    {
+        $this->authorize('update', $ad);
+
+        $campaign = $ad->campaign;
 
         return view('ads.edit', compact('ad', 'campaign'));
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  int  $id
-     * @param  AdsRequest $request
-     * @return Response
-     */
-    public function update(AdsRequest $request, $id)
+    public function update(AdRequest $request, Ad $ad): RedirectResponse
     {
-        //todo print_r here why ???
-        print_r($request->all());
-        //die();
-        $ads = Ad::findOrFail($id);
-        $user_id = Auth::id();
-        if ($ads->user_id != $user_id) {
-            exit("Not authorized");
-        }
-        if (isset($request['image']) && $request['image'] != "") {
-            //echo("HELLO");
-            $path = $request->file('image')->store('images', 's3');
-            $request['image_url']=  $path;
-        }
-        $request['status']=  'pending';
+        $this->authorize('update', $ad);
 
-        $ads->update($request->all());
-        $cid=$request['campaign_id'];
-        
-        return redirect("/campaigns/$cid/content");
+        $ad->fill($request->safe()->only(['url', 'headline', 'brand_name']));
+
+        if ($request->hasFile('image')) {
+            $ad->image_url = $request->file('image')->store('images', config('filesystems.default'));
+        }
+        $this->fillRewarded($request, $ad, $ad->campaign);
+
+        // Any change to a creative sends it back to review.
+        $ad->status = Ad::STATUS_PENDING;
+        $ad->save();
+
+        $this->statuses->refresh($ad->campaign);
+
+        return redirect()->route('campaigns.content', $ad->campaign_id)
+            ->with('status', 'Ad updated and resubmitted for review.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return Response
-     */
-    public function destroy($id)
+    public function destroy(Ad $ad): RedirectResponse
     {
-        $ads = Ads::findOrFail($id);
-        $user_id = Auth::id();
-        if ($ads->user_id != $user_id) {
-            exit("Not authorized");
-        }
-        $cid=$ads->campaign_id;
-        $ads->delete();
+        $this->authorize('delete', $ad);
 
-        return redirect("/campaigns/$cid/content");
+        $campaign = $ad->campaign;
+        $ad->delete();
+
+        if ($campaign) {
+            $this->statuses->refresh($campaign);
+        }
+
+        return redirect()->route('campaigns.content', $ad->campaign_id)->with('status', 'Ad deleted.');
+    }
+
+    public function enable(Ad $ad): JsonResponse
+    {
+        return $this->setEnabled($ad, true);
+    }
+
+    public function disable(Ad $ad): JsonResponse
+    {
+        return $this->setEnabled($ad, false);
+    }
+
+    private function setEnabled(Ad $ad, bool $enabled): JsonResponse
+    {
+        $this->authorize('update', $ad);
+
+        $ad->forceFill(['enabled' => $enabled])->save();
+
+        return response()->json(['enabled' => $enabled]);
+    }
+
+    /** Rewarded creatives: the media file and its timings. */
+    private function fillRewarded(AdRequest $request, Ad $ad, Campaign $campaign): void
+    {
+        if (! $campaign->isRewarded()) {
+            return;
+        }
+        $ad->format = Campaign::FORMAT_REWARDED;
+        $ad->forceFill($request->safe()->only(['duration_seconds', 'min_view_seconds', 'body', 'cta']));
+
+        if ($request->hasFile('media')) {
+            $file = $request->file('media');
+            $ad->media_path = $file->store('creatives', config('filesystems.default'));
+            $ad->media_type = $file->getMimeType();
+            $ad->media_kind = str_starts_with((string) $ad->media_type, 'video/') ? 'video' : 'image';
+        }
     }
 }

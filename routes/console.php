@@ -1,18 +1,13 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
+use Illuminate\Support\Facades\Schedule;
 
 /*
-|--------------------------------------------------------------------------
-| Console Routes
-|--------------------------------------------------------------------------
-|
-| This file is where you may define all of your Closure based console
-| commands. Each Closure is bound to a command instance allowing a
-| simple approach to interacting with each command's IO methods.
-|
+| Run the scheduler from cron: * * * * * php artisan schedule:run
 */
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->describe('Display an inspiring quote');
+// Replaces the old unauthenticated GET /refresh endpoint.
+Schedule::command('adnetwork:recalculate-weights')->hourly()->withoutOverlapping();
+
+// Daily budgets reset at midnight: re-activate campaigns that hit yesterday's budget.
+Schedule::command('adnetwork:refresh-campaign-statuses')->dailyAt('00:01')->withoutOverlapping();

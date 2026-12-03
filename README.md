@@ -1,63 +1,138 @@
-Warning: I have not used this adnetwork for quite some time as I don't have enough impressions to warrant it. I did merge in some dependabot PRs without testing. I hope to one day have enough ad impresions to use this project again.
+Warning: I have not used this adnetwork in production for quite some time as I don't have enough impressions to warrant it. The 2026 Laravel 13 modernization is covered by an automated test suite, but has not been run against real traffic yet.
 
 # adnetwork
-Liberty Ad Network
+Liberty Ad Network - a self-hosted advertising network: advertisers fund an
+account and run CPC banner campaigns or rewarded video campaigns, publishers add
+sites, apps and games, embed ad widgets or rewarded units, and earn a share of
+every click and completed rewarded view.
+
 ![Screenshot 1](https://github.com/greenrobotllc/adnetwork/blob/master/sampleimages/image1.png)
 ![Screenshot 2](https://github.com/greenrobotllc/adnetwork/blob/master/sampleimages/image2.png)
 
+# Requirements
+
+- PHP 8.3 or newer (with pdo_sqlite or pdo_mysql, mbstring, openssl, gd or imagick for image validation)
+- Composer 2
+- MySQL 8 / MariaDB 10.6+ for production (SQLite works for development and tests)
+- A Stripe account for advertiser deposits
+- Built on Laravel 13. There is no JavaScript build step.
 
 # How to install
 
--Run:
-cp .env.sample .env
-
--Run:
-nano .env
-
--Edit the .env file as needed
-
--Run: 
+```sh
+composer install
+cp .env.example .env          # then edit .env (see the comments in the file)
 php artisan key:generate
+php artisan migrate           # SQLite: touch database/database.sqlite first
+php artisan storage:link      # only when FILESYSTEM_DISK=public
+```
 
--Run:
-php composer.phar install
+Register an account in the web UI, then make it an admin:
 
--Configure Amazon S3 image hosting, or other file provider and see the TODO below.
+```sh
+php artisan adnetwork:make-admin you@example.com
+```
 
-# Requirements
+Run the scheduler from cron (recalculates ad weights hourly and resets daily
+campaign budgets at midnight):
 
--php 7.2 or greater.
+```
+* * * * * cd /path/to/adnetwork && php artisan schedule:run >> /dev/null 2>&1
+```
 
-# TODO
--Before you start using this network for real transactions, you'll want to replace the links in the project (SUPPORT CONTACT US BLOG DMCA PRIVACY TERMS) with those of your own.
+For local development `php artisan serve` is enough; `php artisan db:seed`
+creates demo accounts (admin@example.com, advertiser@example.com,
+publisher@example.com, password `password`) when `APP_ENV=local`.
 
--Reported bug: There is a problem with seeing images you upload.
-The problem is the site is referencing a static S3 bucket URL.
+## Configuration notes
 
-If you search through the code base for "gradnetwork", and make it a configurable variable you should be able to fix the problem.
+- **Ad images** are stored on the default filesystem disk (`FILESYSTEM_DISK`).
+  `public` stores them under `storage/app/public`; `s3` uses the `AWS_*`
+  settings. On S3, objects under `images/` must be publicly readable (bucket
+  policy or a CDN via `AWS_URL`).
+- **Stripe**: set `STRIPE_KEY`, `STRIPE_SECRET` and create a webhook endpoint
+  for `https://<your-host>/stripe/webhook` with the events
+  `checkout.session.completed` and `checkout.session.async_payment_succeeded`;
+  put its signing secret in `STRIPE_WEBHOOK_SECRET`. Balances are only
+  credited by the verified webhook.
+- **Revenue share**: `ADNETWORK_PUBLISHER_REVENUE_SHARE` (default `0.70`) is
+  the publisher's share of each click. Money is stored as integer cents.
+- **Behind a proxy / load balancer**: set `TRUSTED_PROXIES` so client IPs
+  (click de-duplication, rate limits) and HTTPS detection are correct.
+- **Production**: `APP_ENV=production`, `APP_DEBUG=false`, serve over HTTPS
+  (`SESSION_SECURE_COOKIE=true`), then `php artisan optimize`.
+- Before using this network for real transactions, replace the footer links
+  (Support, Contact Us, Blog, DMCA, Privacy, Terms) in
+  `resources/views/layouts/app.blade.php` with your own.
 
-grep -nr "gradnetwork" *
+## Publisher reporting API
 
-I would welcome any pull requests fixing this issue, including a pull request for this README.
+Generate an API key on the Account page, then:
 
+```sh
+curl -H "Authorization: Bearer YOUR_API_KEY" "https://<your-host>/api/publisher_reports?date=2026-12-01"
+```
+
+It returns a CSV of per-widget impressions, clicks and revenue. The old
+`?user_id=...&publisher_api_key=...` form still works but is deprecated.
+
+## Rewarded ads (games)
+
+- **Advertisers** create a campaign with format *Rewarded*, bid in USD per 1,000
+  completed views, and upload a video (MP4/H.264 plays everywhere) or image with its
+  length and the seconds after which a view is billable. Creatives are reviewed by an
+  admin like banner ads.
+- **Publishers** add their game as a site (platforms include macOS and Windows), create
+  a widget with format *Rewarded*, and set the reward (e.g. 50 coins), a per-player daily
+  cap and an optional HMAC-signed server callback. The unit page shows its key (`ru_…`)
+  and the SDK snippet.
+- **Billing** happens when the server confirms the view: the advertiser is debited the
+  per-view price and the publisher credited `ADNETWORK_PUBLISHER_REVENUE_SHARE` of it.
+  Prices are tracked in micros (1 USD = 1,000,000) with the sub-cent remainder carried
+  per account, so rounding never loses money. Rewarded spend counts toward the daily
+  budget.
+- **Games** use the [LibertyAds SDK](https://github.com/greenrobotllc/liberty-ads-sdk)
+  (Swift for macOS/iOS/Mac Catalyst, JavaScript for web/Capacitor/WebView2), straight
+  against this network or through a GreenRobot
+  [adserver](https://github.com/greenrobotllc/adserver), which mediates between this
+  network and its own house ads.
+
+API (see the SDK's `docs/PROTOCOL.md`):
+
+| Endpoint | Auth | Use |
+| --- | --- | --- |
+| `GET /api/v1/rewarded/{ru_key}/ad` | none (public unit key) | game SDK asks for an ad |
+| `POST /api/v1/rewarded/i/{token}/start` · `/complete` · `GET …/click` | impression token | viewing |
+| `POST /api/v1/mediation/rewarded/{ru_key}/ad` | publisher API key | an adserver asks on a player's behalf |
+| `GET /api/v1/publisher/units` · `/report?date=` | publisher API key | adserver unit picker and hourly revenue import |
+
+Upload size for creatives is `ADNETWORK_MAX_MEDIA_KB` (100 MB); PHP's
+`upload_max_filesize`/`post_max_size` must allow it (the Docker image does).
+
+## Tests
+
+```sh
+php artisan test
+```
 
 # FAQ
 Question: How to access admin panel? What is login or password?
 
-Answer: First, register as a new user. Then add the uid of the admin user to the ADMIN_ID variable in your .env. Get the uid from the database. Then clear the cache: https://tecadmin.net/clear-cache-laravel-5/
+Answer: Register as a normal user, then run
+`php artisan adnetwork:make-admin your@email` on the server. The ADMIN link
+appears in the navigation.
 
 ---
 
-
-Question: How do I display erorrs in development?
+Question: How do I display errors in development?
 
 Answer: In your .env file, set APP_DEBUG to true.
 
 ---
 
-Question: How do I turn off the display of erorrs in production?
+Question: How do I turn off the display of errors in production?
 
-Answer: In your .env file, set APP_DEBUG to false.
+Answer: In your .env file, set APP_DEBUG to false (the default).
 
 
 ### Sponsored by GreenRobot LLC

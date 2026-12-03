@@ -1,97 +1,52 @@
 @extends('layouts.app')
 
 @section('content')
-
 <div class="container">
-                   <div class="panel-heading"><h4>Account</h4></div>
+    <div class="panel-heading"><h4>Account</h4></div>
 
-<div class="panel-body">
+    <div class="panel-body">
+        @if (request('deposited') === 'yes')
+            <div class="alert alert-info">Thanks! Your deposit will appear in your balance as soon as Stripe confirms the payment.</div>
+        @endif
 
- <p>Fund Advertiser Account. Minimum $5.00.</p>
+        <h4>Fund Advertiser Account</h4>
+        <p>Minimum ${{ number_format($minDeposit, 2) }}, maximum ${{ number_format($maxDeposit, 2) }}. Payments are processed by Stripe Checkout.</p>
 
-<form class="form-horizontal" role="form" method="POST" action="/charge">                                 
-                        {{ csrf_field() }}
-                        <div class="form-group">
+        <form class="form-inline" method="POST" action="{{ route('deposits.store') }}">
+            @csrf
+            <div class="form-group">
+                <label for="amount">Amount (USD):</label>
+                <input id="amount" type="number" class="form-control" name="amount" value="{{ old('amount') }}"
+                       min="{{ $minDeposit }}" max="{{ $maxDeposit }}" step="0.01" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Fund Account</button>
+        </form>
 
+        <hr>
 
-      </div>
+        <h4>Publisher Reporting API</h4>
+        <p>User ID: <code>{{ $user->id }}</code></p>
 
-                        <div class="form-group">
+        @if ($newApiKey)
+            <div class="alert alert-warning">
+                <p><strong>Your new API key:</strong> <code>{{ $newApiKey }}</code></p>
+                <p>Copy it now. It is stored hashed and will not be shown again.</p>
+            </div>
+        @elseif ($user->hasApiKey())
+            <p>An API key is configured. Generating a new key immediately revokes the old one.</p>
+        @else
+            <p>You do not have an API key yet.</p>
+        @endif
 
-                            <label for="email" class="col-md-4 control-label">Amount:</label>
+        <form method="POST" action="{{ route('account.api-key') }}"
+              @if ($user->hasApiKey()) data-confirm="Generate a new API key? The current key will stop working." @endif>
+            @csrf
+            <button type="submit" class="btn btn-default">{{ $user->hasApiKey() ? 'Rotate API key' : 'Generate API key' }}</button>
+        </form>
 
-                            <div class="col-md-6">
-                                <input id="amount" type="amount" class="form-control" name="amount" value="" required autofocus>
-
-                                                            </div>
-                        </div>
-
-
-
-                        <div class="form-group">
-                            <div class="col-md-8 col-md-offset-4">
-                                <input type ='hidden' id="stripeToken" name="stripeToken" />
-                                <button type="submit" name ="fundButton" id="fundButton" class="btn btn-primary">
-                                    Fund Account
-                                </button>
-
-                            </div>
-                        </div>
-                    </form>
-
-<hr>
- <p>User ID: {{$id}} </p>
- <p>API Key: {{$api_key}} </p>
- <p>API URL: <a href="{{$api_url}}/api/publisher_reports?user_id={{$id}}&publisher_api_key={{$api_key}}&date={{$todays_date}}">{{$api_url}}/api/publisher_reports?user_id={{$id}}&publisher_api_key={{$api_key}}&date={{$todays_date}}</a> </p>
-
-
-
-    </p>
-
-
-
-<script src="https://checkout.stripe.com/checkout.js"></script>
-
-<script>
-$('#fundButton').on('click', function(e) {
-  e.preventDefault();
-
-  $('#error_explanation').html('');
-
-  var amount = $('input#amount').val();
-  amount = amount.replace(/\$/g, '').replace(/\,/g, '')
-
-  amount = parseFloat(amount);
-
-  if (isNaN(amount)) {
-    $('#error_explanation').html('<p>Please enter a valid amount in USD ($).</p>');
-  }
-  else if (amount < 5.00) {
-    $('#error_explanation').html('<p>Amount must be at least $5.</p>');
-  }
-  else {
-    amount = amount * 100; // Needs to be an integer!
-    handler.open({
-      amount: Math.round(amount)
-    })
-  }
-});
-
-var handler = StripeCheckout.configure({
-  key: 'pk_test_3XA3aaSYbw4a5fe22xRJ7Hqx',
-  locale: 'auto',
-  name: 'Liberty Ads Account',
-  description: 'One-time payment',
-  token: function(token) {
-    //alert(token.id);
-    //alert($('input#stripeToken'));
-    $('input#stripeToken').val(token.id);
-    $('form').submit();
-  }
-});
-</script>
-
-
-
-
-@stop
+        <p>Example request:</p>
+        <pre>curl -H "Authorization: Bearer YOUR_API_KEY" "{{ $apiUrl }}?date={{ $today }}"</pre>
+        <p class="text-muted">Returns a CSV of your per-widget impressions, clicks and revenue for the given date.</p>
+    </div>
+</div>
+@endsection

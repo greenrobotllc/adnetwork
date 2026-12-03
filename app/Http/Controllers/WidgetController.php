@@ -1,134 +1,110 @@
-<?php namespace App\Http\Controllers;
+<?php
 
-use App\Http\Requests;
-use App\Http\Controllers\Controller;
-use App\Widget;
-use App\Sites;
+namespace App\Http\Controllers;
+
 use App\Http\Requests\WidgetRequest;
-use stdClass;
-use Illuminate\Support\Facades\Request;
-use Illuminate\Support\Facades\Auth;
+use App\Models\RewardedDailyReport;
+use App\Models\Site;
+use App\Models\Widget;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
 
+/**
+ * Widgets are a publisher's ad units (placements) on a site.
+ */
 class WidgetController extends Controller
 {
-    public function __construct()
+    public function index(Request $request): View
     {
-        $this->middleware('auth');
-    }
+        $widgets = $request->user()->widgets()->with('site')->orderBy('created_at')->get();
 
-
-    /**
-     * Display a listing of the resource.
-     *
-     * @return Response
-     */
-    public function index()
-    {
-        $widgets = Widget::all();
         return view('widget.index', compact('widgets'));
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return Response
-     */
-    public function show($id)
+    public function create(Request $request): View
     {
-        $widget = Widget::findOrFail($id);
-        $user_id = Auth::id();
-        if ($widget->user_id != $user_id) {
-            exit("Not authorized");
+        $site = Site::findOrFail((string) $request->query('sid'));
+        $this->authorize('update', $site);
+
+        return view('widget.create', ['widget' => new Widget, 'site' => $site]);
+    }
+
+    public function store(WidgetRequest $request): RedirectResponse
+    {
+        $site = Site::findOrFail($request->validated('sid'));
+        $this->authorize('update', $site);
+
+        $widget = new Widget(['name' => $request->validated('name')]);
+        if ($request->validated('format') === Widget::FORMAT_REWARDED) {
+            $widget->format = Widget::FORMAT_REWARDED;
+            $widget->fill($this->rewardFields($request));
         }
-        
-        //dd($widget);
-        return view('widget.show', compact('widget'));
+        $widget->user_id = $site->user_id;
+        $widget->site_id = $site->id;
+        $widget->status = 'approved';
+        $widget->save();
+
+        return redirect()->route('widgets.show', $widget)->with('status', 'Widget created.');
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return Response
-     */
-    public function create()
+    public function show(Widget $widget): View
     {
-        $widget= new stdClass();
-        $widget->name = "";
-        $sid =Request::get('sid');
-        $site = Sites::findOrFail($sid);
+        $this->authorize('view', $widget);
 
+        $widget->load('site');
+        $adUrl = route('ads.random', ['wid' => $widget->id]);
+        $rewardedStats = $widget->isRewarded()
+            ? RewardedDailyReport::forWidget($widget->id, days: 7)
+            : null;
 
-        return view('widget.create', compact('widget', 'site'));
+        return view('widget.show', compact('widget', 'adUrl', 'rewardedStats'));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  WidgetRequest $request
-     * @return Response
-     */
-    public function store(WidgetRequest $request)
+    public function edit(Widget $widget): View
     {
-        $request['user_id']=  Auth::id();
-        $sid =Request::get('sid');
-        //return $sid;
-        $request['site_id']=$sid;
-        Widget::create($request->all());
+        $this->authorize('update', $widget);
 
-        return redirect("/sites/$sid/content");
+        return view('widget.edit', ['widget' => $widget, 'site' => $widget->site]);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return Response
-     */
-    public function edit($id)
+    public function update(WidgetRequest $request, Widget $widget): RedirectResponse
     {
-        $widget = Widget::findOrFail($id);
-        $user_id = Auth::id();
-        if ($widget->user_id != $user_id) {
-            exit("Not authorized");
-        }
-        return view('widget.edit', compact('widget'));
+        $this->authorize('update', $widget);
+
+        $widget->update(['name' => $request->validated('name')]
+            + ($widget->isRewarded() ? $this->rewardFields($request) : []));
+
+        return redirect()->route('widgets.show', $widget)->with('status', 'Widget saved.');
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  int  $id
-     * @param  WidgetRequest $request
-     * @return Response
-     */
-    public function update(WidgetRequest $request, $id)
+    public function destroy(Widget $widget): RedirectResponse
     {
-		$widget = Widget::findOrFail($id);
-		$user_id = Auth::id();
-        if ($widget->user_id != $user_id) {
-            exit("Not authorized");
-        }
-        $widget->update($request->all());
+        $this->authorize('delete', $widget);
 
-        return redirect('/widget');
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return Response
-     */
-    public function destroy($id)
-    {
-		$widget = Widget::findOrFail($id);
-		$user_id = Auth::id();
-        if ($widget->user_id != $user_id) {
-            exit("Not authorized");
-        }
+        $siteId = $widget->site_id;
         $widget->delete();
 
-        return redirect('/widget');
+        return redirect()->route('sites.content', $siteId)->with('status', 'Widget deleted.');
+    }
+
+    /** @return array<string, mixed> */
+    private function rewardFields(WidgetRequest $request): array
+    {
+        return [
+            'reward_type' => $request->validated('reward_type') ?: 'coins',
+            'reward_amount' => (int) ($request->validated('reward_amount') ?: 1),
+            'rewards_per_device_per_day' => (int) ($request->validated('rewards_per_device_per_day') ?: 20),
+            'callback_url' => $request->validated('callback_url'),
+        ];
+    }
+
+    public function rotateSecret(Widget $widget): RedirectResponse
+    {
+        $this->authorize('update', $widget);
+        abort_unless($widget->isRewarded(), 404);
+        $widget->rotateSecret();
+
+        return redirect()->route('widgets.show', $widget)->with('status', 'Secret rotated. Update your reward callback verifier.');
     }
 }

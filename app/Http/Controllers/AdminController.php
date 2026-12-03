@@ -2,231 +2,80 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Ad;
-use Illuminate\Support\Facades\Auth;
-use App\Campaign;
-use App\Sites;
+use App\Models\Ad;
+use App\Models\Site;
+use App\Services\CampaignStatus;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
+/**
+ * Ad and site review queue. Routes are behind the "admin" gate
+ * (users.is_admin) and every state change is a CSRF-protected POST.
+ */
 class AdminController extends Controller
 {
-	public function __construct()
-	{
-		$this->middleware('auth');
-	}
+    public function __construct(private readonly CampaignStatus $statuses) {}
 
-   //
-	function index() {
-//		print_r($theDate);
-		$uid = Auth::id();
-        //return $id;
-		if($uid == env('ADMIN_ID', 'ADMIN_ID')) {
+    public function index(): View
+    {
+        $ads = Ad::orderBy('created_at')->get()->groupBy('status');
+        $sites = Site::orderBy('created_at')->get()->groupBy('approval_status');
 
-			$pending_ads = Ad::where('status', 'pending')->get();
-			$approved_ads = Ad::where('status', 'approved')->get();
-			$denied_ads = Ad::where('status', 'denied')->get();
+        return view('admin.index', [
+            'pending_ads' => $ads->get(Ad::STATUS_PENDING, collect()),
+            'approved_ads' => $ads->get(Ad::STATUS_APPROVED, collect()),
+            'denied_ads' => $ads->get(Ad::STATUS_DENIED, collect()),
+            'pending_sites' => $sites->get(Site::STATUS_PENDING, collect()),
+            'approved_sites' => $sites->get(Site::STATUS_APPROVED, collect()),
+            'denied_sites' => $sites->get(Site::STATUS_DENIED, collect()),
+        ]);
+    }
 
-			$pending_sites = Sites::where('approval_status', 'pending')->get();
-			$approved_sites= Sites::where('approval_status', 'approved')->get();
-			$denied_sites = Sites::where('approval_status', 'denied')->get();
+    public function approveAd(Ad $ad): RedirectResponse
+    {
+        return $this->setAdStatus($ad, Ad::STATUS_APPROVED);
+    }
 
+    public function denyAd(Ad $ad): RedirectResponse
+    {
+        return $this->setAdStatus($ad, Ad::STATUS_DENIED);
+    }
 
-			return view('admin.index', compact('pending_ads', 'approved_ads', 'denied_ads', 'pending_sites', 'approved_sites', 'denied_sites'));
-		}
-		else {
-			return "Not authorized";
-		}
-	}
+    public function resetAd(Ad $ad): RedirectResponse
+    {
+        return $this->setAdStatus($ad, Ad::STATUS_PENDING);
+    }
 
+    public function approveSite(Site $site): RedirectResponse
+    {
+        return $this->setSiteStatus($site, Site::STATUS_APPROVED);
+    }
 
+    public function denySite(Site $site): RedirectResponse
+    {
+        return $this->setSiteStatus($site, Site::STATUS_DENIED);
+    }
 
-	/**
-	 * Approve ad
-	 *
-	 * @param  int  $id
-	 * @return Response
-	 */
-	public function approve($id)
-	{
-		$uid = Auth::id();
+    public function resetSite(Site $site): RedirectResponse
+    {
+        return $this->setSiteStatus($site, Site::STATUS_PENDING);
+    }
 
-        //return $id;
+    private function setAdStatus(Ad $ad, string $status): RedirectResponse
+    {
+        $ad->forceFill(['status' => $status])->save();
 
-		if($uid == env('ADMIN_ID', 'ADMIN_ID')) {
-			$ad = Ad::findOrFail($id);
-			$ad->status="approved";
-			$ad->save();
+        if ($ad->campaign) {
+            $this->statuses->refresh($ad->campaign);
+        }
 
-			$campaign=Campaign::findOrFail($ad->campaign_id);
-			$campaign_status = $campaign->status;
-			if($campaign_status == "ads_pending_review") {
-				$campaign->status="active";
-				$campaign->save();
-			}
-			$ad->campaign_status = $campaign->status;
-			$ad->save();
+        return redirect()->route('admin.index')->with('status', "Ad {$status}.");
+    }
 
+    private function setSiteStatus(Site $site, string $status): RedirectResponse
+    {
+        $site->forceFill(['approval_status' => $status])->save();
 
-			// $pending_ads = Ad::where('status', 'pending')->get();
-			// $approved_ads = Ad::where('status', 'approved')->get();
-			// $denied_ads = Ad::where('status', 'denied')->get();
-
-			// $pending_sites = Sites::where('approval_status', 'pending')->get();
-			// $approved_sites= Sites::where('approval_status', 'approved')->get();
-			// $denied_sites = Sites::where('approval_status', 'denied')->get();
-
-		//		header("Location:$url");
-		return redirect("/admin");
-
-			//return view('admin.index', compact('pending_ads', 'approved_ads', 'denied_ads'));
-		}
-		else {
-			return "Not authorized";
-		}
-
-	}
-
-
-
-	/**
-	 * Approve ad
-	 *
-	 * @param  int  $id
-	 * @return Response
-	 */
-	public function approvesite($id)
-	{
-		$uid = Auth::id();
-
-        //return $id;
-
-		if($uid == env('ADMIN_ID', 'ADMIN_ID')) {
-			$ad = Sites::findOrFail($id);
-			$ad->approval_status="approved";
-			$ad->save();
-
-
-
-			// $pending_ads = Ad::where('status', 'pending')->get();
-			// $approved_ads = Ad::where('status', 'approved')->get();
-			// $denied_ads = Ad::where('status', 'denied')->get();
-
-			// $pending_sites = Sites::where('approval_status', 'pending')->get();
-			// $approved_sites= Sites::where('approval_status', 'approved')->get();
-			// $denied_sites = Sites::where('approval_status', 'denied')->get();
-
-		//		header("Location:$url");
-		return redirect("/admin");
-
-			//return view('admin.index', compact('pending_ads', 'approved_ads', 'denied_ads'));
-		}
-		else {
-			return "Not authorized";
-		}
-
-	}
-
-		/**
-	 * Reject ad
-	 *
-	 * @param  int  $id
-	 * @return Response
-	 */
-		public function deny($id)
-		{
-			$uid = Auth::id();
-
-        //return $id;
-
-		if($uid == env('ADMIN_ID', 'ADMIN_ID')) {
-				$ad = Ad::findOrFail($id);
-				$ad->status="denied";
-				$ad->save();
-
-
-			return redirect("/admin");
-			}
-			else {
-				return "Not authorized";
-			}
-
-		}
-
-				/**
-	 * Reject site
-	 *
-	 * @param  int  $id
-	 * @return Response
-	 */
-		public function denysite($id)
-		{
-			$uid = Auth::id();
-
-        //return $id;
-
-		if($uid == env('ADMIN_ID', 'ADMIN_ID')) {
-				$ad = Sites::findOrFail($id);
-				$ad->approval_status="denied";
-				$ad->save();
-
-
-			return redirect("/admin");
-			}
-			else {
-				return "Not authorized";
-			}
-
-		}
-
-
-
-
-			/**
-	 * Reset ad
-	 *
-	 * @param  int  $id
-	 * @return Response
-	 */
-			public function reset($id)
-			{
-				$uid = Auth::id();
-
-        //return $id;
-
-		if($uid == env('ADMIN_ID', 'ADMIN_ID')) {
-					$ad = Ad::findOrFail($id);
-					$ad->status="pending";
-					$ad->save();
-
-					return redirect("/admin");
-
-				}
-				else {
-					return "Not authorized";
-				}
-
-			}
-
-
-
-			public function resetsite($id)
-			{
-				$uid = Auth::id();
-
-        //return $id;
-
-		if($uid == env('ADMIN_ID', 'ADMIN_ID')) {
-					$ad = Sites::findOrFail($id);
-					$ad->approval_status="pending";
-					$ad->save();
-
-					return redirect("/admin");
-
-				}
-				else {
-					return "Not authorized";
-				}
-
-			}
-
-		}
+        return redirect()->route('admin.index')->with('status', "Site {$status}.");
+    }
+}

@@ -1,95 +1,39 @@
 <?php
 
 namespace App\Http\Controllers;
-use App\Block;
+
+use App\Models\Block;
+use App\Models\Site;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
+/**
+ * Publisher blocks: a site owner refuses ads from a campaign.
+ */
 class BlockController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index()
+    public function store(Request $request): RedirectResponse
     {
-        //
+        $data = $request->validate([
+            'site_id' => ['required', 'uuid'],
+            'campaign_id' => ['required', 'uuid', 'exists:campaigns,id'],
+        ]);
+
+        $site = Site::findOrFail($data['site_id']);
+        $this->authorize('update', $site);
+
+        Block::firstOrCreate(['site_id' => $site->id, 'campaign_id' => $data['campaign_id']]);
+
+        return redirect()->route('sites.targeting', $site);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
+    public function destroy(Block $block): RedirectResponse
     {
-        //
-    }
+        $site = Site::findOrFail($block->site_id);
+        $this->authorize('update', $site);
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request)
-    {
-        //dd($request);
-		//$request->site_id=
-		//dd($request);
-		$site_id = $request->site_id;
-		Block::create($request->all());
-		return redirect("/sites/$site_id/targeting");
-    }
+        $block->delete();
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function edit($id)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, $id)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy($id)
-    {
-		//dd($id);
-		$block=Block::findOrFail($id);
-		$site_id = $block->site_id;
-		$block->delete();
-		return redirect("/sites/$site_id/targeting");
-		
-        //
+        return redirect()->route('sites.targeting', $site);
     }
 }

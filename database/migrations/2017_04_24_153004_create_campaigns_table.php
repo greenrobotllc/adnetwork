@@ -1,8 +1,8 @@
 <?php
 
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
 class CreateCampaignsTable extends Migration
 {
@@ -36,9 +36,7 @@ class CreateCampaignsTable extends Migration
             $table->integer('bid_range_high');
             $table->integer('cost')->default(0);
             $table->boolean('enabled')->default(1);
-            $table->enum('status', array('disabled', 'active', 'account_low_funds', 'campaign_reached_budget', 'no_ads', 'ads_pending_review'));
-
-
+            $table->enum('status', ['disabled', 'active', 'account_low_funds', 'campaign_reached_budget', 'no_ads', 'ads_pending_review']);
 
         });
     }

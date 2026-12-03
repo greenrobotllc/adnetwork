@@ -2,96 +2,38 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Campaign;
+use App\Models\TargetOnly;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use App\TargetOnly;
 
+/**
+ * Advertiser whitelist entries for whitelist-only ("target only") campaigns.
+ */
 class TargetOnlyController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index()
+    public function store(Request $request): RedirectResponse
     {
-        //
+        $data = $request->validate([
+            'campaign_id' => ['required', 'uuid'],
+            'site_id' => ['required', 'uuid', 'exists:sites,id'],
+        ]);
+
+        $campaign = Campaign::findOrFail($data['campaign_id']);
+        $this->authorize('update', $campaign);
+
+        TargetOnly::firstOrCreate(['campaign_id' => $campaign->id, 'site_id' => $data['site_id']]);
+
+        return redirect()->route('campaigns.targeting', $campaign);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
+    public function destroy(TargetOnly $targetonly): RedirectResponse
     {
-        //
-    }
+        $campaign = Campaign::findOrFail($targetonly->campaign_id);
+        $this->authorize('update', $campaign);
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request)
-    {
-        //
-        //todo save
-        $campaign_id = $request->campaign_id;
-        TargetOnly::create($request->all());
-        return redirect("/campaigns/$campaign_id/targeting?blacklist_or_targetonly=targetonly");
-    }
-
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function edit($id)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, $id)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy($id)
-    {
-        //
-
-        $targetonly=TargetOnly::findOrFail($id);
-        //$site_id = $cblock->site_id;
-        $campaign_id=$targetonly->campaign_id;
         $targetonly->delete();
-        return redirect("/campaigns/$campaign_id/targeting?blacklist_or_targetonly=targetonly");
 
-
+        return redirect()->route('campaigns.targeting', $campaign);
     }
 }
