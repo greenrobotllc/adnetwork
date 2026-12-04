@@ -75,7 +75,8 @@ Route::post('stripe/webhook', StripeWebhookController::class)->name('stripe.webh
 | Signed in, email not necessarily confirmed yet: confirming it, or fixing a
 | mistyped address.
 */
-Route::middleware('auth')->group(function () {
+// auth.session signs a session out once the account's password changes elsewhere (any session driver).
+Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::get('email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
     Route::get('email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
         ->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
@@ -91,7 +92,7 @@ Route::middleware('auth')->group(function () {
 /*
 | Authenticated application (confirmed email)
 */
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::get('home', HomeController::class)->name('home');
     Route::put('account/password', [AccountSecurityController::class, 'updatePassword'])
         ->middleware('throttle:6,1')->name('account.password');

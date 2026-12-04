@@ -106,6 +106,7 @@ class AccountSecurityTest extends TestCase
             ->assertSessionHasErrors('password');
 
         $oldRemember = $user->remember_token;
+        $oldHash = $user->getAuthPassword();
         $this->actingAs($user)->put(route('account.password'), ['current_password' => self::PASSWORD, 'password' => 'brand-new-pass-7', 'password_confirmation' => 'brand-new-pass-7'])
             ->assertRedirect(route('account'))->assertSessionHasNoErrors();
 
@@ -114,6 +115,12 @@ class AccountSecurityTest extends TestCase
         $this->assertNotSame($oldRemember, $user->remember_token);
         $this->assertDatabaseMissing('sessions', ['id' => 'other-device']);
         $this->assertAuthenticatedAs($user);
+
+        // With any session driver: a session still holding the old password hash is signed out.
+        config(['session.driver' => 'array']);
+        $this->app['auth']->forgetGuards();
+        $this->withSession(['password_hash_web' => $oldHash])->actingAs($user->fresh())
+            ->get(route('home'))->assertRedirect(route('login'));
         Notification::assertSentTo($user, AccountSecurityNotice::class);
     }
 
@@ -129,12 +136,14 @@ class AccountSecurityTest extends TestCase
         $user->refresh();
         $this->assertSame(['old@example.com', 'new@example.com'], [$user->email, $user->pending_email]);
 
+        // The link actually in the email sent to the new address.
         $link = null;
-        Notification::assertSentTo(new AnonymousNotifiable, ConfirmNewEmail::class, function ($n, $channels, $notifiable) use (&$link, $user) {
-            $link = ConfirmNewEmail::url($user, 'new@example.com');
+        Notification::assertSentTo(new AnonymousNotifiable, ConfirmNewEmail::class, function (ConfirmNewEmail $n, $channels, $notifiable) use (&$link) {
+            $link = $n->toMail($notifiable)->actionUrl;
 
             return $notifiable->routes['mail'] === 'new@example.com';
         });
+        $this->assertStringContainsString('/account/email/confirm/', $link);
 
         // Another member cannot use the link.
         $this->actingAs(User::factory()->create())->get($link)->assertRedirect(route('account'));

@@ -101,7 +101,11 @@ class AccountSecurityController extends Controller
         return redirect()->route('account')->with('status', "Your email is now {$pending}.");
     }
 
-    /** Ends the member's sessions on other devices (database session driver). */
+    /**
+     * Ends the member's other sessions right away when sessions live in the
+     * database. With any driver, the auth.session middleware also signs out a
+     * session on its next request, because it still holds the old password hash.
+     */
     private function endOtherSessions(Request $request, User $user): void
     {
         if (config('session.driver') !== 'database') {
