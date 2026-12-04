@@ -23,6 +23,7 @@ class CampaignRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->mergeIfMissing([
+            'funding' => Campaign::FUNDING_CASH,
             'start_mode' => 'immediately',
             'end_mode' => 'never',
             'country_mode' => 'all',
@@ -36,12 +37,17 @@ class CampaignRequest extends FormRequest
      */
     public function rules(): array
     {
+        // Exchange campaigns pay a fixed price in credits: no bid or budget.
+        $money = $this->usesCredits() ? ['nullable'] : ['required', 'numeric', 'decimal:0,2'];
+
         return [
             'name' => ['required', 'string', 'max:191'],
             // Fixed at creation: banner (per click) or rewarded (per 1000 completed views).
             'format' => [$this->isMethod('post') ? 'nullable' : 'prohibited', Rule::in(['banner', 'rewarded'])],
-            'bid_amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:1000'],
-            'budget_amount' => ['required', 'numeric', 'decimal:0,2', 'min:1', 'max:1000000'],
+            // Fixed at creation too. The form always posts cash on update, so it is not prohibited there.
+            'funding' => ['required', Rule::in([Campaign::FUNDING_CASH, Campaign::FUNDING_CREDITS])],
+            'bid_amount' => $this->usesCredits() ? $money : [...$money, 'min:0.01', 'max:1000'],
+            'budget_amount' => $this->usesCredits() ? $money : [...$money, 'min:1', 'max:1000000'],
 
             'start_mode' => ['required', Rule::in(['immediately', 'specific'])],
             'start_date' => ['nullable', 'required_if:start_mode,specific', 'date_format:Y-m-d'],
@@ -62,9 +68,24 @@ class CampaignRequest extends FormRequest
         ];
     }
 
+    /** The campaign being edited keeps its funding; a new one takes it from the form. */
+    public function usesCredits(): bool
+    {
+        $existing = $this->route('campaign');
+
+        return $existing instanceof Campaign
+            ? $existing->usesCredits()
+            : $this->input('funding') === Campaign::FUNDING_CREDITS;
+    }
+
     public function after(): array
     {
         return [function ($validator) {
+            if ($this->usesCredits() && ! $this->route('campaign') instanceof Campaign
+                && $this->input('format', Campaign::FORMAT_BANNER) !== Campaign::FORMAT_REWARDED) {
+                $validator->errors()->add('funding', 'Exchange credits pay for rewarded campaigns only.');
+            }
+
             if ($this->input('start_mode') === 'specific' && $this->input('end_mode') === 'specific'
                 && $this->input('start_date') && $this->input('end_date')
                 && $this->input('end_date') < $this->input('start_date')) {
@@ -81,7 +102,8 @@ class CampaignRequest extends FormRequest
     public function campaignAttributes(?Campaign $existing = null): array
     {
         $data = $this->validated();
-        $bid = Money::toCents($data['bid_amount']);
+        $credits = $this->usesCredits();
+        $bid = $credits ? 0 : Money::toCents($data['bid_amount']);
         $format = $existing?->format ?? ($data['format'] ?? Campaign::FORMAT_BANNER);
 
         $startDate = match ($data['start_mode']) {
@@ -104,12 +126,13 @@ class CampaignRequest extends FormRequest
         return [
             'name' => $data['name'],
             'format' => $format,
+            'funding' => $credits ? Campaign::FUNDING_CREDITS : Campaign::FUNDING_CASH,
             // Rewarded: the bid is USD per 1000 completed views.
             'bid_cpm_micros' => $format === Campaign::FORMAT_REWARDED ? $bid * 10_000 : 0,
             'bid_amount' => $bid,
             'bid_range_low' => $bid,
             'bid_range_high' => $bid,
-            'budget_amount' => Money::toCents($data['budget_amount']),
+            'budget_amount' => $credits ? 0 : Money::toCents($data['budget_amount']),
             'start_date' => $startDate,
             'end_date' => $endDate,
             'all_countries' => $allCountries,

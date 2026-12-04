@@ -67,7 +67,8 @@
             @endif
             <p>
                 Advertiser Balance: $@money($advertiserBalance) |
-                Publisher Balance: $@money($publisherBalance)
+                Publisher Balance: $@money($publisherBalance) |
+                <a href="{{ route('account') }}#exchange">Exchange Credits: {{ \App\Services\ExchangeCredits::format($exchangeCredits) }}</a>
             </p>
         </div>
     @endauth

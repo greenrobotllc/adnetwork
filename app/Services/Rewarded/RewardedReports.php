@@ -11,7 +11,10 @@ use Illuminate\Support\Facades\DB;
  */
 class RewardedReports
 {
-    public const FIELDS = ['requests', 'fills', 'starts', 'completions', 'clicks', 'cost_micros', 'publisher_micros'];
+    public const FIELDS = [
+        'requests', 'fills', 'starts', 'completions', 'clicks', 'cost_micros', 'publisher_micros',
+        'exchange_fills', 'credits_spent_micros', 'credits_earned_micros',
+    ];
 
     /** @param array<string, int> $by field => amount */
     public function bump(Widget $widget, ?Ad $ad, array $by): void

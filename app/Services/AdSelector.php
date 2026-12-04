@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Ad;
 use App\Models\Campaign;
+use App\Models\Site;
 use App\Models\Widget;
 use App\Support\DeviceContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,30 +25,64 @@ use Illuminate\Support\Collection;
  *
  * Among eligible ads one is chosen at random, weighted by ads.weight (see
  * the adnetwork:recalculate-weights command).
+ *
+ * Ad exchange (rewarded units only): paid campaigns are tried first; exchange
+ * campaigns fill when nothing paid does ("backfill", the default), compete in
+ * the same draw ("always"), or never ("off"), per the app's exchange_mode.
+ * An exchange campaign qualifies on another member's app only while its
+ * owner can pay for a view in credits; on the owner's own apps it always
+ * qualifies (self-promotion is free).
  */
 class AdSelector
 {
     /** Upper bound on candidates considered for the weighted draw. */
     public const CANDIDATE_LIMIT = 500;
 
+    public function __construct(private readonly ExchangeCredits $credits) {}
+
     /**
      * @param  callable(): float|null  $random  returns a float in (0,1]; injectable for tests
      */
-    public function select(Widget $widget, DeviceContext $device, ?string $country, ?callable $random = null): ?Ad
+    public function select(Widget $widget, DeviceContext $device, ?string $country, ?callable $random = null, bool $exchange = true): ?Ad
     {
-        $candidates = $this->eligible($widget, $device, $country)
-            ->limit(self::CANDIDATE_LIMIT)
-            ->get();
+        foreach ($this->tiers($widget, $exchange) as $funding) {
+            $candidates = $this->eligible($widget, $device, $country, $funding)
+                ->limit(self::CANDIDATE_LIMIT)
+                ->get();
 
-        return $this->weightedPick($candidates, $random);
+            if ($candidates->isNotEmpty()) {
+                return $this->weightedPick($candidates, $random);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Funding pools to draw from, in order: the first pool with a candidate wins.
+     *
+     * @return list<list<string>>
+     */
+    public function tiers(Widget $widget, bool $exchange = true): array
+    {
+        if (! $widget->isRewarded() || ! $exchange) {
+            return [[Campaign::FUNDING_CASH]];
+        }
+
+        return match ($widget->site?->exchange_mode ?? Site::EXCHANGE_BACKFILL) {
+            Site::EXCHANGE_OFF => [[Campaign::FUNDING_CASH]],
+            Site::EXCHANGE_ALWAYS => [[Campaign::FUNDING_CASH, Campaign::FUNDING_CREDITS]],
+            default => [[Campaign::FUNDING_CASH], [Campaign::FUNDING_CREDITS]],
+        };
     }
 
     /**
      * Query for every ad eligible to be shown in the widget.
      *
+     * @param  list<string>  $funding  campaign funding pools to include
      * @return Builder<Ad>
      */
-    public function eligible(Widget $widget, DeviceContext $device, ?string $country): Builder
+    public function eligible(Widget $widget, DeviceContext $device, ?string $country, array $funding = [Campaign::FUNDING_CASH]): Builder
     {
         $siteId = $widget->site_id;
         $now = now();
@@ -73,13 +108,47 @@ class AdSelector
                 ->orWhereIn('ads.campaign_id', fn (QueryBuilder $sub) => $sub->select('campaign_id')->from('target_onlies')->where('site_id', $siteId)));
 
         if ($widget->isRewarded()) {
-            $query->whereNotNull('ads.media_path')->where('campaigns.bid_cpm_micros', '>', 0);
+            $query->whereNotNull('ads.media_path');
         }
 
+        $this->applyFunding($query, $widget, $funding);
         $this->applyDeviceTargeting($query, $device);
         $this->applyCountryTargeting($query, $country);
 
         return $query;
+    }
+
+    /**
+     * @param  list<string>  $funding
+     */
+    private function applyFunding(Builder $query, Widget $widget, array $funding): void
+    {
+        // Exchange campaigns are rewarded only.
+        if (! $widget->isRewarded()) {
+            $funding = array_values(array_intersect($funding, [Campaign::FUNDING_CASH]));
+        }
+        $ownerId = $widget->site?->user_id ?? $widget->user_id;
+        $price = $this->credits->pricePerViewMicros();
+
+        $query->where(function (Builder $q) use ($funding, $widget, $ownerId, $price) {
+            // Matches nothing when no pool is given.
+            $q->whereRaw('1 = 0');
+
+            if (in_array(Campaign::FUNDING_CASH, $funding, true)) {
+                $q->orWhere(fn (Builder $cash) => $cash
+                    ->where('campaigns.funding', Campaign::FUNDING_CASH)
+                    ->when($widget->isRewarded(), fn (Builder $r) => $r->where('campaigns.bid_cpm_micros', '>', 0)));
+            }
+
+            if (in_array(Campaign::FUNDING_CREDITS, $funding, true)) {
+                $q->orWhere(fn (Builder $credits) => $credits
+                    ->where('campaigns.funding', Campaign::FUNDING_CREDITS)
+                    ->where(fn (Builder $who) => $who
+                        ->where('campaigns.user_id', $ownerId)
+                        ->orWhereIn('campaigns.user_id', fn (QueryBuilder $u) => $u->select('id')->from('users')
+                            ->where('exchange_credit_micros', '>=', $price))));
+            }
+        });
     }
 
     private function applyDeviceTargeting(Builder $query, DeviceContext $device): void

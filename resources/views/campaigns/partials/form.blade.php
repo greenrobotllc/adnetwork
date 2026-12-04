@@ -9,6 +9,7 @@
         'mobile' => $campaign->mobile_enabled,
         'tablet' => $campaign->tablet_enabled,
     ])));
+    $funding = old('funding', $campaign->funding ?? \App\Models\Campaign::FUNDING_CASH);
     $osMode = old('os_mode', $campaign->all_operating_systems ? 'all' : 'specific');
     $operatingSystems = old('operating_systems', array_keys(array_filter([
         'android' => $campaign->android_enabled,
@@ -36,13 +37,37 @@
         <p class="help-block">Rewarded ads play full screen when a player chooses to watch one for an in-game reward.</p>
     </div>
 </div>
+
+<div class="form-group">
+    <span class="col-sm-3 control-label"><strong>Pay with</strong></span>
+    <div class="col-sm-9">
+        <label class="radio-inline"><input type="radio" name="funding" value="cash" @checked($funding === 'cash')> Money (USD)</label>
+        <label class="radio-inline"><input type="radio" name="funding" value="credits" @checked($funding === 'credits')> Exchange credits</label>
+        <div data-show-when="funding=credits">
+            <p class="help-block">
+                Ad exchange, for rewarded campaigns: each completed view on another member's game costs
+                {{ \App\Services\ExchangeCredits::format(app(\App\Services\ExchangeCredits::class)->pricePerViewMicros()) }} credit.
+                Earn credits by showing exchange ads in your own games. On your own apps your campaign runs free,
+                so it cross-promotes your games even with no credits.
+            </p>
+        </div>
+    </div>
+</div>
 @endunless
 
+@if ($campaign->exists && $campaign->usesCredits())
+<div class="form-group">
+    <span class="col-sm-3 control-label"><strong>Pay with</strong></span>
+    <div class="col-sm-9"><p class="form-control-static">Exchange credits ({{ \App\Services\ExchangeCredits::format(app(\App\Services\ExchangeCredits::class)->pricePerViewMicros()) }} per completed view on other members' games; free on your own)</p></div>
+</div>
+@else
+{{-- New campaigns choose how they pay; an existing cash campaign has no radio to watch. --}}
+<div @unless ($campaign->exists) data-show-when="funding=cash" @endunless>
 <div class="form-group">
     <label for="bid_amount" class="col-sm-3 control-label">Bid (USD) @if ($campaign->exists) per {{ $campaign->isRewarded() ? '1,000 completed views' : 'click' }} @else <small>per click; rewarded: per 1,000 completed views</small> @endif</label>
     <div class="col-sm-9">
         <input type="number" step="0.01" min="0.01" max="1000" name="bid_amount" class="form-control" id="bid_amount"
-               value="{{ old('bid_amount', \App\Support\Money::plain($campaign->bid_amount)) }}" required>
+               value="{{ old('bid_amount', \App\Support\Money::plain($campaign->bid_amount)) }}">
     </div>
 </div>
 
@@ -50,9 +75,11 @@
     <label for="budget_amount" class="col-sm-3 control-label">Daily Budget (USD)</label>
     <div class="col-sm-9">
         <input type="number" step="0.01" min="1" max="1000000" name="budget_amount" class="form-control" id="budget_amount"
-               value="{{ old('budget_amount', \App\Support\Money::plain($campaign->budget_amount)) }}" required>
+               value="{{ old('budget_amount', \App\Support\Money::plain($campaign->budget_amount)) }}">
     </div>
 </div>
+</div>
+@endif
 
 <div class="form-group">
     <span class="col-sm-3 control-label"><strong>Start Date</strong></span>

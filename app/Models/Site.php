@@ -32,6 +32,19 @@ class Site extends Model
 
     public const STATUS_PENDING = 'pending';
 
+    /** Ad exchange participation of the app's rewarded units. */
+    public const EXCHANGE_OFF = 'off';
+
+    public const EXCHANGE_BACKFILL = 'backfill';
+
+    public const EXCHANGE_ALWAYS = 'always';
+
+    public const EXCHANGE_MODES = [
+        self::EXCHANGE_BACKFILL => 'Backfill: show exchange ads only when no paid ad is available (recommended)',
+        self::EXCHANGE_ALWAYS => 'Always: exchange ads compete with paid ads',
+        self::EXCHANGE_OFF => 'Off: paid ads only',
+    ];
+
     protected $table = 'sites';
 
     /**
@@ -39,10 +52,11 @@ class Site extends Model
      *
      * @var list<string>
      */
-    protected $fillable = ['name', 'url', 'platform'];
+    protected $fillable = ['name', 'url', 'platform', 'exchange_mode'];
 
     protected $attributes = [
         'approval_status' => self::STATUS_PENDING,
+        'exchange_mode' => self::EXCHANGE_BACKFILL,
     ];
 
     public function user(): BelongsTo

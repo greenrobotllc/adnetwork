@@ -121,5 +121,6 @@ Route::middleware('auth')->group(function () {
         Route::post('sites/{site}/approve', 'approveSite')->name('sites.approve');
         Route::post('sites/{site}/deny', 'denySite')->name('sites.deny');
         Route::post('sites/{site}/reset', 'resetSite')->name('sites.reset');
+        Route::post('users/{user}/credits', 'adjustCredits')->name('users.credits');
     });
 });

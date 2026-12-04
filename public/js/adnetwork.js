@@ -5,7 +5,8 @@
  *  <input type="checkbox" data-toggle-url-on="..." data-toggle-url-off="..." data-toggle-label="#id">
  *      POSTs to the on/off URL when toggled (campaign / ad enable switches).
  *  <form data-confirm="Are you sure?">  asks before submitting.
- *  [data-show-when="name=value"]  is only visible when the named radio/checkbox has that value checked.
+ *  [data-show-when="name=value"]  is only visible when the named radio/checkbox has that value checked;
+ *      while hidden, its fields are disabled (not validated, not submitted).
  */
 (function () {
     'use strict';
@@ -74,6 +75,10 @@
                     return input && input.checked;
                 });
                 section.style.display = visible ? '' : 'none';
+                // A hidden field must not block the submit (browser validation) or be sent.
+                section.querySelectorAll('input, select, textarea').forEach(function (field) {
+                    field.disabled = !visible;
+                });
             });
         }
 

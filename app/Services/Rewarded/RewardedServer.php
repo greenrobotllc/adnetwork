@@ -8,6 +8,7 @@ use App\Models\RewardedImpression;
 use App\Models\Widget;
 use App\Services\AdAccounting;
 use App\Services\AdSelector;
+use App\Services\ExchangeCredits;
 use App\Services\GeoLocator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -25,6 +26,7 @@ class RewardedServer
         private readonly GeoLocator $geo,
         private readonly AdAccounting $accounting,
         private readonly RewardedReports $reports,
+        private readonly ExchangeCredits $credits,
     ) {}
 
     /** Rewarded unit by public key, only on an approved site. */
@@ -39,13 +41,19 @@ class RewardedServer
     public function fill(Widget $widget, RewardedRequest $req): ?array
     {
         $country = $this->geo->countryForIp($req->ip);
-        $ad = $this->selector->select($widget, $req->device(), $country);
+        $ad = $this->selector->select($widget, $req->device(), $country, exchange: $req->exchange);
         if ($ad === null || ! $ad->mediaSrc()) {
             $this->reports->bump($widget, null, ['requests' => 1]);
 
             return null;
         }
         $ad->loadMissing('campaign');
+        $funding = match (true) {
+            ! $ad->campaign->usesCredits() => RewardedImpression::FUNDING_CASH,
+            $ad->campaign->user_id === $widget->site->user_id => RewardedImpression::FUNDING_SELF,
+            default => RewardedImpression::FUNDING_CREDITS,
+        };
+        $exchange = $funding !== RewardedImpression::FUNDING_CASH;
 
         $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
         $duration = max(1, (int) $ad->duration_seconds);
@@ -69,8 +77,9 @@ class RewardedServer
             'via_mediation' => $req->viaMediation,
             'min_view_seconds' => $minView,
             'expires_at' => now()->addMinutes(self::TTL_MINUTES),
+            'funding' => $funding,
         ]);
-        $this->reports->bump($widget, $ad, ['requests' => 1, 'fills' => 1]);
+        $this->reports->bump($widget, $ad, ['requests' => 1, 'fills' => 1, 'exchange_fills' => $exchange ? 1 : 0]);
 
         $url = fn (string $action) => route('rewarded.'.$action, ['token' => $token]);
 
@@ -93,6 +102,8 @@ class RewardedServer
             'complete_url' => $url('complete'),
             'reward' => ['type' => $widget->reward_type ?: 'coins', 'amount' => (int) ($widget->reward_amount ?: 1)],
             'expires_at' => $impression->expires_at->utc()->toIso8601ZuluString(),
+            // Exchange or self-promotion: rewards the player as usual but earns no money.
+            'exchange' => $exchange,
         ];
     }
 
@@ -150,23 +161,37 @@ class RewardedServer
             }
 
             $locked->forceFill(['completed_at' => now(), 'transaction_id' => $txn])->save();
+            if ($locked->isExchange()) {
+                $settled = $this->credits->settleCompletion($locked);
+                $locked->forceFill(['credit_micros' => $settled['credit_micros'], 'publisher_credit_micros' => $settled['publisher_credit_micros']])->save();
+
+                return $settled + ['cost_micros' => 0, 'publisher_micros' => 0, 'exchange' => true];
+            }
             $bill = $this->accounting->billRewardedCompletion($locked);
             $locked->forceFill(['cost_micros' => $bill['cost_micros'], 'publisher_micros' => $bill['publisher_micros']])->save();
 
-            return $bill;
+            return $bill + ['credit_micros' => 0, 'publisher_credit_micros' => 0, 'exchange' => false];
         });
         if (! is_array($result)) {
             return $refuse($result);
         }
 
-        if ($result['shortfall']) {
-            Log::warning('Rewarded completion not billed: advertiser balance too low', ['campaign' => $imp->campaign_id, 'impression' => $imp->public_id]);
+        if ($result['exchange']) {
+            if ($result['shortfall']) {
+                Log::info('Exchange view not settled: advertiser is out of credits', ['campaign' => $imp->campaign_id, 'impression' => $imp->public_id]);
+            }
+        } else {
+            if ($result['shortfall']) {
+                Log::warning('Rewarded completion not billed: advertiser balance too low', ['campaign' => $imp->campaign_id, 'impression' => $imp->public_id]);
+            }
+            $this->accounting->afterRewardedCompletion($imp->campaign_id, $result['shortfall']);
         }
-        $this->accounting->afterRewardedCompletion($imp->campaign_id, $result['shortfall']);
         $this->reports->bump($widget, $imp->ad, [
             'completions' => 1,
             'cost_micros' => $result['cost_micros'],
             'publisher_micros' => $result['publisher_micros'],
+            'credits_spent_micros' => $result['credit_micros'],
+            'credits_earned_micros' => $result['publisher_credit_micros'],
         ]);
 
         $rewardType = $widget->reward_type ?: 'coins';

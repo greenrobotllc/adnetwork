@@ -70,6 +70,18 @@ class CampaignFactory extends Factory
         return $this->state(fn () => ['whitelist_only' => true]);
     }
 
+    /** Rewarded exchange campaign, paid in exchange credits. */
+    public function exchange(): static
+    {
+        return $this->state(fn () => [
+            'format' => Campaign::FORMAT_REWARDED,
+            'funding' => Campaign::FUNDING_CREDITS,
+            'bid_cpm_micros' => 0,
+            'bid_amount' => 0,
+            'budget_amount' => 0,
+        ]);
+    }
+
     /** Rewarded campaign bidding $cpmDollars per 1000 completed views. */
     public function rewarded(float $cpmDollars = 20.0): static
     {

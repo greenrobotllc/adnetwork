@@ -24,6 +24,35 @@
 
         <hr>
 
+        <h4 id="exchange">Ad exchange credits</h4>
+        <p>
+            Balance: <strong>{{ \App\Services\ExchangeCredits::format($exchange['balance']) }} credits</strong>
+            &nbsp;|&nbsp; Last 30 days: earned {{ \App\Services\ExchangeCredits::format($exchange['earned']) }},
+            spent {{ \App\Services\ExchangeCredits::format($exchange['spent']) }}
+        </p>
+        <p class="help-block">
+            Your games earn {{ \App\Services\ExchangeCredits::format($exchange['earn']) }} credit for each completed exchange view of another member's ad,
+            in rewarded units of apps with the exchange on (see each app's settings). A completed view of your
+            <a href="{{ route('campaigns.create') }}">exchange campaign</a> in another member's game costs
+            {{ \App\Services\ExchangeCredits::format($exchange['price']) }} credit; in your own games it is free. Credits have no cash value.
+        </p>
+        @if ($exchange['adjustments']->isNotEmpty())
+            <table class="table table-condensed">
+                <thead><tr><th>Date</th><th>Credits</th><th>Reason</th></tr></thead>
+                <tbody>
+                @foreach ($exchange['adjustments'] as $a)
+                    <tr>
+                        <td>{{ $a->created_at->toDateString() }}</td>
+                        <td>{{ $a->amount_micros > 0 ? '+' : '' }}{{ \App\Services\ExchangeCredits::format($a->amount_micros) }}</td>
+                        <td>{{ ucfirst($a->reason) }}{{ $a->note ? ': '.$a->note : '' }}</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        @endif
+
+        <hr>
+
         <h4>Connected apps</h4>
         <p>Adservers you connected with <em>Connect to Liberty</em>. Each has its own key; disconnecting one does not affect the others.</p>
         <table class="table table-condensed">

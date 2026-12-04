@@ -32,6 +32,12 @@ class Campaign extends Model
 
     public const FORMAT_REWARDED = 'rewarded';
 
+    /** Paid in money from the advertiser balance. */
+    public const FUNDING_CASH = 'cash';
+
+    /** Exchange campaign: paid in exchange credits; free on the advertiser's own apps. Rewarded only. */
+    public const FUNDING_CREDITS = 'credits';
+
     public const STATUS_ACTIVE = 'active';
 
     public const STATUS_DISABLED = 'disabled';
@@ -63,7 +69,7 @@ class Campaign extends Model
         'name', 'bid_amount', 'budget_amount', 'start_date', 'end_date',
         'all_countries', 'countries', 'all_devices', 'desktop_enabled', 'mobile_enabled',
         'tablet_enabled', 'all_operating_systems', 'android_enabled', 'ios_enabled',
-        'bid_range_low', 'bid_range_high', 'format', 'bid_cpm_micros',
+        'bid_range_low', 'bid_range_high', 'format', 'bid_cpm_micros', 'funding',
     ];
 
     protected $attributes = [
@@ -73,6 +79,7 @@ class Campaign extends Model
         'cost' => 0,
         'format' => self::FORMAT_BANNER,
         'bid_cpm_micros' => 0,
+        'funding' => self::FUNDING_CASH,
     ];
 
     protected function casts(): array
@@ -133,6 +140,11 @@ class Campaign extends Model
     public function isRewarded(): bool
     {
         return $this->format === self::FORMAT_REWARDED;
+    }
+
+    public function usesCredits(): bool
+    {
+        return $this->funding === self::FUNDING_CREDITS;
     }
 
     /** Cost of one completed rewarded view, in micros. */
