@@ -124,7 +124,8 @@ class AdController extends Controller
             return;
         }
         $ad->format = Campaign::FORMAT_REWARDED;
-        $ad->forceFill($request->safe()->only(['duration_seconds', 'min_view_seconds', 'body', 'cta']));
+        $ad->forceFill($request->safe()->only(['duration_seconds', 'min_view_seconds', 'body', 'cta',
+            'url_ios', 'url_android', 'url_macos', 'url_windows']));
 
         if ($request->hasFile('media')) {
             $file = $request->file('media');

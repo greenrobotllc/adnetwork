@@ -113,6 +113,30 @@ class RewardedAdsTest extends TestCase
         $this->get($this->path($ad['click_url']).'?url=https://evil.example')->assertRedirect('https://example.com/landing');
     }
 
+    public function test_click_goes_to_the_players_platform_store_link(): void
+    {
+        Ad::query()->update([
+            'url_windows' => 'https://apps.microsoft.com/detail/9N9DTX5N3690',
+            'url_ios' => 'https://apps.apple.com/app/id6838172356',
+            'url_android' => 'javascript:alert(1)', // a bad stored link falls back to the main url
+        ]);
+        $expected = [
+            'windows' => 'https://apps.microsoft.com/detail/9N9DTX5N3690',
+            'ios' => 'https://apps.apple.com/app/id6838172356',
+            'android' => 'https://example.com/landing',
+            'macos' => 'https://example.com/landing', // no Mac link set
+            'web' => 'https://example.com/landing',
+        ];
+        $this->campaign->update(['all_devices' => true, 'all_operating_systems' => true]);
+        Ad::query()->update(['all_devices' => true, 'all_operating_systems' => true]);
+
+        foreach ($expected as $platform => $destination) {
+            $device = '4b4f6e0c-8c55-4a3c-9a43-'.str_pad((string) crc32($platform), 12, '0', STR_PAD_LEFT);
+            $ad = $this->getJson($this->adUrl(['platform' => $platform, 'device_id' => substr($device, 0, 36)]))->assertOk()->json('ad');
+            $this->get($this->path($ad['click_url']))->assertRedirect($destination);
+        }
+    }
+
     public function test_remainders_carry_so_no_money_is_lost_to_rounding(): void
     {
         foreach (range(1, 4) as $i) {
@@ -231,17 +255,20 @@ class RewardedAdsTest extends TestCase
             'campaign_id' => $campaign->id, 'url' => 'https://apps.apple.com/app/id1', 'headline' => 'Sail the seas',
             'brand_name' => 'GreenRobot', 'media' => UploadedFile::fake()->create('trailer.mp4', 4096, 'video/mp4'),
             'duration_seconds' => 30, 'min_view_seconds' => 15, 'cta' => 'Play free',
+            'url_windows' => 'https://apps.microsoft.com/detail/9N9DTX5N3690', 'url_android' => '',
         ])->assertSessionHasNoErrors()->assertRedirect();
         $ad = Ad::query()->where('campaign_id', $campaign->id)->sole();
         $this->assertSame(['rewarded', 'video', Ad::STATUS_PENDING], [$ad->format, $ad->media_kind, $ad->status]);
+        $this->assertSame(['https://apps.microsoft.com/detail/9N9DTX5N3690', null], [$ad->url_windows, $ad->url_android]);
+        $this->get(route('ads.edit', $ad))->assertOk()->assertSee('https://apps.microsoft.com/detail/9N9DTX5N3690');
         Storage::disk(config('filesystems.default'))->assertExists($ad->media_path);
 
         // Bad uploads and timings are refused.
         $this->post(route('ads.store'), [
             'campaign_id' => $campaign->id, 'url' => 'javascript:alert(1)', 'headline' => 'x', 'brand_name' => 'y',
             'media' => UploadedFile::fake()->create('evil.php', 4, 'application/x-php'),
-            'duration_seconds' => 10, 'min_view_seconds' => 20,
-        ])->assertSessionHasErrors(['url', 'media', 'min_view_seconds']);
+            'duration_seconds' => 10, 'min_view_seconds' => 20, 'url_windows' => 'javascript:alert(1)',
+        ])->assertSessionHasErrors(['url', 'media', 'min_view_seconds', 'url_windows']);
     }
 
     public function test_publisher_creates_a_rewarded_unit(): void

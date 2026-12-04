@@ -64,6 +64,16 @@
     <label for="cta" class="col-sm-2 control-label">Button</label>
     <div class="col-sm-10"><input type="text" name="cta" id="cta" class="form-control" maxlength="25" value="{{ old('cta', $ad->cta) }}" placeholder="Play free"></div>
 </div>
+<div class="form-group">
+    <span class="col-sm-2 control-label"><strong>Store links</strong></span>
+    <div class="col-sm-10"><p class="help-block">Optional. Players on each platform go to its link when they tap the ad; leave one empty to use the URL above.</p></div>
+</div>
+@foreach (['url_ios' => ['iPhone / iPad', 'https://apps.apple.com/app/id…'], 'url_android' => ['Android', 'https://play.google.com/store/apps/details?id=…'], 'url_macos' => ['Mac', 'https://apps.apple.com/app/id…'], 'url_windows' => ['Windows', 'https://apps.microsoft.com/detail/…']] as $field => [$label, $placeholder])
+<div class="form-group">
+    <label for="{{ $field }}" class="col-sm-2 control-label">{{ $label }}</label>
+    <div class="col-sm-10"><input type="url" name="{{ $field }}" id="{{ $field }}" class="form-control" maxlength="500" value="{{ old($field, $ad->$field) }}" placeholder="{{ $placeholder }}"></div>
+</div>
+@endforeach
 @endif
 
 <div class="form-group">

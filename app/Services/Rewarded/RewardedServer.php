@@ -226,7 +226,10 @@ class RewardedServer
         ];
     }
 
-    /** Counts the click once (only after start); returns the ad's stored landing URL. */
+    /**
+     * Counts the click once (only after start); returns the ad's stored
+     * landing URL for the impression's platform (its store link if set).
+     */
     public function click(RewardedImpression $imp): ?string
     {
         if ($imp->started_at !== null) {
@@ -237,6 +240,6 @@ class RewardedServer
             }
         }
 
-        return $imp->ad?->destinationUrl();
+        return $imp->ad?->destinationUrl($imp->platform);
     }
 }
