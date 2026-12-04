@@ -119,12 +119,13 @@ class RewardedAdsTest extends TestCase
             'url_windows' => 'https://apps.microsoft.com/detail/9N9DTX5N3690',
             'url_ios' => 'https://apps.apple.com/app/id6838172356',
             'url_android' => 'javascript:alert(1)', // a bad stored link falls back to the main url
+            'url_macos' => 'store.example/game', // so does one without a scheme
         ]);
         $expected = [
             'windows' => 'https://apps.microsoft.com/detail/9N9DTX5N3690',
             'ios' => 'https://apps.apple.com/app/id6838172356',
             'android' => 'https://example.com/landing',
-            'macos' => 'https://example.com/landing', // no Mac link set
+            'macos' => 'https://example.com/landing',
             'web' => 'https://example.com/landing',
         ];
         $this->campaign->update(['all_devices' => true, 'all_operating_systems' => true]);

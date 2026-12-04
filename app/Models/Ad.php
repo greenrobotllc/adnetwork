@@ -122,11 +122,16 @@ class Ad extends Model
     public function destinationUrl(?string $platform = null): ?string
     {
         $column = self::PLATFORM_URL_COLUMNS[$platform] ?? null;
+        $platformUrl = $column ? self::safeUrl($this->getAttribute($column), legacy: false) : null;
 
-        return ($column ? self::safeUrl($this->getAttribute($column)) : null) ?? self::safeUrl($this->url);
+        return $platformUrl ?? self::safeUrl($this->url, legacy: true);
     }
 
-    private static function safeUrl(?string $url): ?string
+    /**
+     * @param  bool  $legacy  give scheme-less values "http://" (only old main
+     *                        URLs need this; platform links must name their scheme)
+     */
+    private static function safeUrl(?string $url, bool $legacy): ?string
     {
         $url = trim((string) $url);
 
@@ -135,6 +140,9 @@ class Ad extends Model
         }
 
         if (! preg_match('#^[a-z][a-z0-9+.-]*:#i', $url)) {
+            if (! $legacy) {
+                return null;
+            }
             $url = 'http://'.ltrim($url, '/');
         }
 
