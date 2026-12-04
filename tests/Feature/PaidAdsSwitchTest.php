@@ -2,9 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Models\Ad;
 use App\Models\Campaign;
 use App\Models\Deposit;
+use App\Models\Site;
 use App\Models\User;
+use App\Models\Widget;
+use App\Services\AdAccounting;
+use App\Services\AdSelector;
+use App\Services\ClickOutcome;
+use App\Support\DeviceContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -48,6 +55,36 @@ class PaidAdsSwitchTest extends TestCase
 
         $campaign = Campaign::query()->sole();
         $this->assertSame([Campaign::FORMAT_REWARDED, Campaign::FUNDING_CREDITS, 0], [$campaign->format, $campaign->funding, $campaign->bid_amount]);
+    }
+
+    public function test_no_money_moves_while_off(): void
+    {
+        $publisher = User::factory()->create();
+        $site = Site::factory()->for($publisher)->create();
+        $rewarded = Widget::factory()->rewarded()->create(['site_id' => $site->id, 'user_id' => $publisher->id]);
+        $banner = Widget::factory()->create(['site_id' => $site->id, 'user_id' => $publisher->id]);
+        $advertiser = User::factory()->withBalance(10_000)->create();
+        $cash = Campaign::factory()->rewarded(15.0)->for($advertiser)->create();
+        Ad::factory()->rewarded()->create(['campaign_id' => $cash->id, 'user_id' => $advertiser->id, 'headline' => 'Paid']);
+        $cashBanner = Campaign::factory()->for($advertiser)->create();
+        $bannerAd = Ad::factory()->create(['campaign_id' => $cashBanner->id, 'user_id' => $advertiser->id]);
+        $selector = app(AdSelector::class);
+        $desktop = DeviceContext::desktop();
+
+        // Cash campaigns serve nowhere; an exchange campaign still does.
+        $this->assertNull($selector->select($rewarded, $desktop, null));
+        $this->assertNull($selector->select($banner, $desktop, null));
+        $exchange = Campaign::factory()->exchange()->for(User::factory()->create(['exchange_credit_micros' => 5_000_000]))->create();
+        Ad::factory()->rewarded()->create(['campaign_id' => $exchange->id, 'user_id' => $exchange->user_id, 'headline' => 'Exchange']);
+        $this->assertSame('Exchange', $selector->select($rewarded, $desktop, null)?->headline);
+
+        // A click on an ad shown before the switch is not billed.
+        $this->assertSame(ClickOutcome::Inactive, app(AdAccounting::class)->recordClick($bannerAd, $banner, 'imp-1', '203.0.113.9'));
+        $this->assertSame([10_000, 0], [$advertiser->fresh()->advertiser_balance, $publisher->fresh()->publisher_balance]);
+
+        // Back on: the cash campaign serves again.
+        config(['adnetwork.paid_ads' => true]);
+        $this->assertNotNull($selector->select($banner, $desktop, null));
     }
 
     public function test_switching_back_on_shows_money_again(): void

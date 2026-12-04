@@ -65,6 +65,13 @@ class AdSelector
      */
     public function tiers(Widget $widget, bool $exchange = true): array
     {
+        // Paid ads off (ADNETWORK_PAID_ADS): no cash campaign serves anywhere, only the exchange.
+        if (! config('adnetwork.paid_ads')) {
+            return $widget->isRewarded() && $exchange && ($widget->site?->exchange_mode ?? Site::EXCHANGE_BACKFILL) !== Site::EXCHANGE_OFF
+                ? [[Campaign::FUNDING_CREDITS]]
+                : [];
+        }
+
         if (! $widget->isRewarded() || ! $exchange) {
             return [[Campaign::FUNDING_CASH]];
         }
