@@ -18,6 +18,10 @@ use Illuminate\Support\Facades\Storage;
  * @property string $user_id advertiser
  * @property string $campaign_id
  * @property string $url click destination (http/https only)
+ * @property string|null $url_ios optional App Store link for iPhone, iPad and Vision Pro clicks
+ * @property string|null $url_android optional Google Play link
+ * @property string|null $url_macos optional Mac App Store link (also Mac Catalyst)
+ * @property string|null $url_windows optional Microsoft Store link
  * @property string $headline
  * @property string $brand_name
  * @property string $image_url path on the default filesystem disk
@@ -36,6 +40,20 @@ class Ad extends Model
     public const STATUS_PENDING = 'pending';
 
     protected $table = 'ads';
+
+    /**
+     * Rewarded request platform => the column holding that platform's own
+     * click destination. Platforms not listed (web) use the main url.
+     */
+    public const PLATFORM_URL_COLUMNS = [
+        'ios' => 'url_ios',
+        'ipados' => 'url_ios',
+        'visionos' => 'url_ios',
+        'android' => 'url_android',
+        'macos' => 'url_macos',
+        'catalyst' => 'url_macos',
+        'windows' => 'url_windows',
+    ];
 
     /**
      * Only creative content is mass assignable; status, ownership and the
@@ -95,19 +113,36 @@ class Ad extends Model
     }
 
     /**
-     * The click destination, only if it is an http(s) URL. Legacy rows
-     * stored without a scheme get "http://". Returns null for anything else
-     * (javascript:, data:, ...), so it is safe to use in href / redirects.
+     * The click destination, only if it is an http(s) URL. With a platform,
+     * that platform's own link wins when one is set (for example the
+     * Microsoft Store page for Windows players). Legacy rows stored without a
+     * scheme get "http://". Returns null for anything else (javascript:,
+     * data:, ...), so it is safe to use in href / redirects.
      */
-    public function destinationUrl(): ?string
+    public function destinationUrl(?string $platform = null): ?string
     {
-        $url = trim((string) $this->url);
+        $column = self::PLATFORM_URL_COLUMNS[$platform] ?? null;
+        $platformUrl = $column ? self::safeUrl($this->getAttribute($column), legacy: false) : null;
+
+        return $platformUrl ?? self::safeUrl($this->url, legacy: true);
+    }
+
+    /**
+     * @param  bool  $legacy  give scheme-less values "http://" (only old main
+     *                        URLs need this; platform links must name their scheme)
+     */
+    private static function safeUrl(?string $url, bool $legacy): ?string
+    {
+        $url = trim((string) $url);
 
         if ($url === '') {
             return null;
         }
 
         if (! preg_match('#^[a-z][a-z0-9+.-]*:#i', $url)) {
+            if (! $legacy) {
+                return null;
+            }
             $url = 'http://'.ltrim($url, '/');
         }
 

@@ -52,6 +52,11 @@ class AdRequest extends FormRequest
                 'min_view_seconds' => ['required', 'integer', 'min:0', 'max:120', 'lte:duration_seconds'],
                 'body' => ['nullable', 'string', 'max:200'],
                 'cta' => ['nullable', 'string', 'max:25'],
+                // Optional per-platform destinations (store pages); http(s) only, like url.
+                'url_ios' => ['nullable', 'string', 'max:500', 'url:http,https'],
+                'url_android' => ['nullable', 'string', 'max:500', 'url:http,https'],
+                'url_macos' => ['nullable', 'string', 'max:500', 'url:http,https'],
+                'url_windows' => ['nullable', 'string', 'max:500', 'url:http,https'],
             ];
         }
 
