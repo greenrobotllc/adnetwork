@@ -17,6 +17,16 @@ return [
     'publisher_revenue_share' => (float) env('ADNETWORK_PUBLISHER_REVENUE_SHARE', 0.70),
 
     /*
+    | Paid ads (money): deposits, cash campaigns and the money figures. Off, the
+    | network runs on the ad exchange alone and no money moves: cash campaigns
+    | stop serving, clicks and rewarded views are not billed, new campaigns are
+    | rewarded exchange campaigns, new deposits are refused and the pages show
+    | credits instead of balances. (A deposit Stripe already confirmed is still
+    | credited.) Nothing is deleted; turn it back on once payments are set up.
+    */
+    'paid_ads' => (bool) env('ADNETWORK_PAID_ADS', true),
+
+    /*
     |--------------------------------------------------------------------------
     | Ad exchange (rewarded)
     |--------------------------------------------------------------------------

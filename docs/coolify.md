@@ -24,6 +24,7 @@ Coolify generates the database user and passwords (`SERVICE_USER_MYSQL`, `SERVIC
 | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET` | Advertiser deposits (Stripe Checkout). Add a webhook to `https://<domain>/stripe/webhook` for `checkout.session.completed` and `checkout.session.async_payment_succeeded`. |
 | `ADNETWORK_PUBLISHER_REVENUE_SHARE` | Publisher share, default `0.70`. |
 | `ADNETWORK_AUTO_APPROVE_APPS` | `true` to serve ads on apps created through *Connect* without admin review (default `false`). |
+| `ADNETWORK_PAID_ADS` | `false` runs the network on the ad exchange alone, and no money moves: existing cash campaigns stop serving, clicks and rewarded views are not billed, new campaigns are rewarded exchange campaigns, new deposits are refused, and pages show credits instead of money. A deposit Stripe already confirmed is still credited. Default `true`. Nothing is deleted when it changes, so cash campaigns serve again when it is turned back on. |
 | `ADNETWORK_EXCHANGE_CREDITS_PER_VIEW`, `ADNETWORK_EXCHANGE_EARN_RATE`, `ADNETWORK_EXCHANGE_STARTER_CREDITS` | Ad exchange: credits an exchange view costs (default `1`), the share the showing app earns (`0.8`), and the one-time credits a member gets when their first app is approved (`100`). |
 | `REWARD_CALLBACKS_ALLOW_PRIVATE` | Keep `false` in production (reward callbacks may only reach public https addresses). |
 

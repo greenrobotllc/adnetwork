@@ -26,7 +26,19 @@
     </div>
 </div>
 
-@unless ($campaign->exists)
+@if (! $campaign->exists && ! config('adnetwork.paid_ads'))
+<input type="hidden" name="format" value="rewarded">
+<input type="hidden" name="funding" value="credits">
+<div class="form-group">
+    <span class="col-sm-3 control-label"><strong>Campaign</strong></span>
+    <div class="col-sm-9">
+        <p class="form-control-static">Rewarded video or image in games, paid with exchange credits:
+            {{ \App\Services\ExchangeCredits::format(app(\App\Services\ExchangeCredits::class)->pricePerViewMicros()) }} credit per completed view in other members' games, free in your own.</p>
+    </div>
+</div>
+@endif
+
+@if (! $campaign->exists && config('adnetwork.paid_ads'))
 <div class="form-group">
     <label for="format" class="col-sm-3 control-label">Ad Format</label>
     <div class="col-sm-9">
@@ -53,9 +65,11 @@
         </div>
     </div>
 </div>
-@endunless
+@endif
 
-@if ($campaign->exists && $campaign->usesCredits())
+@if (! $campaign->exists && ! config('adnetwork.paid_ads'))
+{{-- An exchange campaign: no bid or budget (described above). --}}
+@elseif ($campaign->exists && $campaign->usesCredits())
 <div class="form-group">
     <span class="col-sm-3 control-label"><strong>Pay with</strong></span>
     <div class="col-sm-9"><p class="form-control-static">Exchange credits ({{ \App\Services\ExchangeCredits::format(app(\App\Services\ExchangeCredits::class)->pricePerViewMicros()) }} per completed view on other members' games; free on your own)</p></div>

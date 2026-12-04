@@ -76,6 +76,11 @@ class AdAccounting
      */
     public function recordClick(Ad $ad, Widget $widget, string $impressionId, ?string $ipAddress): ClickOutcome
     {
+        // Paid ads off: no money moves (a click on an ad shown before the switch is redirected, not billed).
+        if (! config('adnetwork.paid_ads')) {
+            return ClickOutcome::Inactive;
+        }
+
         try {
             [$outcome, $campaign, $advertiserId] = DB::transaction(
                 fn () => $this->billClick($ad, $widget, $impressionId, $ipAddress)
@@ -213,6 +218,10 @@ class AdAccounting
     public function billRewardedCompletion(RewardedImpression $impression): array
     {
         $none = ['cost_micros' => 0, 'publisher_micros' => 0, 'shortfall' => false];
+        // Paid ads off: no money moves (a view of an ad issued before the switch still rewards the player).
+        if (! config('adnetwork.paid_ads')) {
+            return $none;
+        }
 
         /** @var Campaign|null $campaign */
         $campaign = Campaign::whereKey($impression->campaign_id)->lockForUpdate()->first();

@@ -9,6 +9,7 @@
             <div class="alert alert-info">Thanks! Your deposit will appear in your balance as soon as Stripe confirms the payment.</div>
         @endif
 
+        @if (config('adnetwork.paid_ads'))
         <h4>Fund Advertiser Account</h4>
         <p>Minimum ${{ number_format($minDeposit, 2) }}, maximum ${{ number_format($maxDeposit, 2) }}. Payments are processed by Stripe Checkout.</p>
 
@@ -23,6 +24,7 @@
         </form>
 
         <hr>
+        @endif
 
         <h4 id="exchange">Ad exchange credits</h4>
         <p>

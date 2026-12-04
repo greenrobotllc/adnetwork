@@ -18,6 +18,8 @@ class DepositController extends Controller
 {
     public function store(Request $request, StripeGateway $stripe): RedirectResponse
     {
+        abort_unless(config('adnetwork.paid_ads'), 404);
+
         $min = config('adnetwork.deposit_min_cents') / 100;
         $max = config('adnetwork.deposit_max_cents') / 100;
 

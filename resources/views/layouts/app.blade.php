@@ -62,14 +62,18 @@
 
     @auth
         <div class="container text-center balances">
-            @if ($isAdvertiser && $advertiserBalance <= 0)
-                <p>Low account balance. <a href="{{ route('account') }}">Deposit funds</a> to continue advertising.</p>
+            @if (config('adnetwork.paid_ads'))
+                @if ($isAdvertiser && $advertiserBalance <= 0)
+                    <p>Low account balance. <a href="{{ route('account') }}">Deposit funds</a> to continue advertising.</p>
+                @endif
+                <p>
+                    Advertiser Balance: $@money($advertiserBalance) |
+                    Publisher Balance: $@money($publisherBalance) |
+                    <a href="{{ route('account') }}#exchange">Exchange Credits: {{ \App\Services\ExchangeCredits::format($exchangeCredits) }}</a>
+                </p>
+            @else
+                <p><a href="{{ route('account') }}#exchange">Exchange Credits: {{ \App\Services\ExchangeCredits::format($exchangeCredits) }}</a></p>
             @endif
-            <p>
-                Advertiser Balance: $@money($advertiserBalance) |
-                Publisher Balance: $@money($publisherBalance) |
-                <a href="{{ route('account') }}#exchange">Exchange Credits: {{ \App\Services\ExchangeCredits::format($exchangeCredits) }}</a>
-            </p>
         </div>
     @endauth
 

@@ -22,6 +22,11 @@ class CampaignRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        // Paid ads off: every new campaign is a rewarded exchange campaign, whatever was posted.
+        if (! config('adnetwork.paid_ads') && ! $this->route('campaign') instanceof Campaign) {
+            $this->merge(['format' => Campaign::FORMAT_REWARDED, 'funding' => Campaign::FUNDING_CREDITS]);
+        }
+
         $this->mergeIfMissing([
             'funding' => Campaign::FUNDING_CASH,
             'start_mode' => 'immediately',
