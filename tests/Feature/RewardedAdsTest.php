@@ -138,6 +138,18 @@ class RewardedAdsTest extends TestCase
         }
     }
 
+    public function test_windows_only_campaign_fills_windows_but_not_mac(): void
+    {
+        $this->campaign->update(['all_devices' => false, 'desktop_enabled' => true, 'mobile_enabled' => false, 'tablet_enabled' => false,
+            'all_operating_systems' => false, 'android_enabled' => false, 'ios_enabled' => false, 'macos_enabled' => false, 'windows_enabled' => true]);
+        $this->campaign->ads()->each(fn (Ad $ad) => $ad->fillFromCampaign($this->campaign)->save());
+
+        $this->getJson($this->adUrl(['platform' => 'windows']))->assertOk()->assertJsonPath('ad.format', 'video');
+        $this->getJson($this->adUrl(['platform' => 'macos']))->assertNoContent();
+        $this->getJson($this->adUrl(['platform' => 'catalyst']))->assertNoContent();
+        $this->getJson($this->adUrl(['platform' => 'android']))->assertNoContent();
+    }
+
     public function test_remainders_carry_so_no_money_is_lost_to_rounding(): void
     {
         foreach (range(1, 4) as $i) {

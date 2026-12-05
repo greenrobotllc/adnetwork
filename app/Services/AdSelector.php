@@ -168,7 +168,9 @@ class AdSelector
 
         $query->where($column, true);
 
-        if ($device->type === DeviceContext::DESKTOP) {
+        // Desktops of unknown OS (Linux, web without a user agent) are not
+        // OS-filtered, as before Mac and Windows became targetable.
+        if ($device->type === DeviceContext::DESKTOP && ! in_array($device->os, [DeviceContext::OS_MACOS, DeviceContext::OS_WINDOWS], true)) {
             return;
         }
 
@@ -178,6 +180,8 @@ class AdSelector
             match ($device->os) {
                 DeviceContext::OS_IOS => $q->orWhere('campaigns.ios_enabled', true),
                 DeviceContext::OS_ANDROID => $q->orWhere('campaigns.android_enabled', true),
+                DeviceContext::OS_MACOS => $q->orWhere('campaigns.macos_enabled', true),
+                DeviceContext::OS_WINDOWS => $q->orWhere('campaigns.windows_enabled', true),
                 default => null,
             };
         });

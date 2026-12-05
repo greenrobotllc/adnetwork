@@ -124,6 +124,21 @@ class AdSelectorTest extends TestCase
         $this->assertEligible([$all, $tabletAnyOs], DeviceContext::tablet(DeviceContext::OS_ANDROID));
     }
 
+    public function test_mac_and_windows_targeting(): void
+    {
+        $all = $this->makeAd();
+        $windowsOnly = $this->makeAd(['all_devices' => false, 'desktop_enabled' => true, 'mobile_enabled' => false, 'tablet_enabled' => false,
+            'all_operating_systems' => false, 'ios_enabled' => false, 'android_enabled' => false, 'macos_enabled' => false, 'windows_enabled' => true]);
+        $macOnly = $this->makeAd(['all_devices' => false, 'desktop_enabled' => true, 'mobile_enabled' => false, 'tablet_enabled' => false,
+            'all_operating_systems' => false, 'ios_enabled' => false, 'android_enabled' => false, 'macos_enabled' => true, 'windows_enabled' => false]);
+
+        $this->assertEligible([$all, $windowsOnly], DeviceContext::desktop(DeviceContext::OS_WINDOWS));
+        $this->assertEligible([$all, $macOnly], DeviceContext::desktop(DeviceContext::OS_MACOS));
+        // Unknown desktops (Linux, no user agent) are not OS-filtered.
+        $this->assertEligible([$all, $windowsOnly, $macOnly], DeviceContext::desktop());
+        $this->assertEligible([$all], DeviceContext::mobile(DeviceContext::OS_IOS));
+    }
+
     public function test_weighted_pick_prefers_higher_weight(): void
     {
         $light = $this->makeAd(adState: ['weight' => 0.1]);

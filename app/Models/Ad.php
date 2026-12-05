@@ -83,6 +83,8 @@ class Ad extends Model
             'all_operating_systems' => 'boolean',
             'android_enabled' => 'boolean',
             'ios_enabled' => 'boolean',
+            'macos_enabled' => 'boolean',
+            'windows_enabled' => 'boolean',
             'bid_amount' => 'integer',
             'duration_seconds' => 'integer',
             'min_view_seconds' => 'integer',

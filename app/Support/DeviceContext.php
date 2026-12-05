@@ -17,6 +17,10 @@ final readonly class DeviceContext
 
     public const OS_ANDROID = 'android';
 
+    public const OS_MACOS = 'macos';
+
+    public const OS_WINDOWS = 'windows';
+
     public const OS_OTHER = 'other';
 
     public function __construct(
@@ -24,9 +28,9 @@ final readonly class DeviceContext
         public string $os = self::OS_OTHER,
     ) {}
 
-    public static function desktop(): self
+    public static function desktop(string $os = self::OS_OTHER): self
     {
-        return new self(self::DESKTOP);
+        return new self(self::DESKTOP, $os);
     }
 
     public static function tablet(string $os): self

@@ -47,6 +47,8 @@ class CampaignManagementTest extends TestCase
         $this->assertTrue($campaign->mobile_enabled);
         $this->assertTrue($campaign->ios_enabled);
         $this->assertFalse($campaign->android_enabled);
+        $this->assertFalse($campaign->macos_enabled);
+        $this->assertFalse($campaign->windows_enabled);
         $this->assertSame(Campaign::STATUS_NO_ADS, $campaign->status);
 
         $this->actingAs($user)->get(route('campaigns.index'))->assertOk()->assertSee('Holiday');
