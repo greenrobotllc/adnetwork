@@ -69,7 +69,7 @@ class CampaignRequest extends FormRequest
 
             'os_mode' => ['required', Rule::in(['all', 'specific'])],
             'operating_systems' => ['nullable', 'array'],
-            'operating_systems.*' => ['string', Rule::in(['android', 'ios'])],
+            'operating_systems.*' => ['string', Rule::in(['android', 'ios', 'macos', 'windows'])],
         ];
     }
 
@@ -126,7 +126,7 @@ class CampaignRequest extends FormRequest
         $allDevices = $data['device_mode'] === 'all';
         $devices = $allDevices ? ['desktop', 'mobile', 'tablet'] : ($data['devices'] ?? []);
         $allOs = $allDevices || $data['os_mode'] === 'all';
-        $os = $allOs ? ['android', 'ios'] : ($data['operating_systems'] ?? []);
+        $os = $allOs ? ['android', 'ios', 'macos', 'windows'] : ($data['operating_systems'] ?? []);
 
         return [
             'name' => $data['name'],
@@ -149,6 +149,8 @@ class CampaignRequest extends FormRequest
             'all_operating_systems' => $allOs,
             'android_enabled' => in_array('android', $os, true),
             'ios_enabled' => in_array('ios', $os, true),
+            'macos_enabled' => in_array('macos', $os, true),
+            'windows_enabled' => in_array('windows', $os, true),
         ];
     }
 }

@@ -34,6 +34,8 @@ class CampaignFactory extends Factory
             'all_operating_systems' => true,
             'android_enabled' => true,
             'ios_enabled' => true,
+            'macos_enabled' => true,
+            'windows_enabled' => true,
             'enabled' => true,
             'whitelist_only' => false,
             'status' => Campaign::STATUS_ACTIVE,
@@ -50,7 +52,7 @@ class CampaignFactory extends Factory
 
     /**
      * @param  list<'desktop'|'mobile'|'tablet'>  $devices
-     * @param  list<'android'|'ios'>|null  $operatingSystems  null = all
+     * @param  list<'android'|'ios'|'macos'|'windows'>|null  $operatingSystems  null = all
      */
     public function devices(array $devices, ?array $operatingSystems = null): static
     {
@@ -62,6 +64,8 @@ class CampaignFactory extends Factory
             'all_operating_systems' => $operatingSystems === null,
             'android_enabled' => $operatingSystems === null || in_array('android', $operatingSystems, true),
             'ios_enabled' => $operatingSystems === null || in_array('ios', $operatingSystems, true),
+            'macos_enabled' => $operatingSystems === null || in_array('macos', $operatingSystems, true),
+            'windows_enabled' => $operatingSystems === null || in_array('windows', $operatingSystems, true),
         ]);
     }
 

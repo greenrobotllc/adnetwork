@@ -14,6 +14,8 @@
     $operatingSystems = old('operating_systems', array_keys(array_filter([
         'android' => $campaign->android_enabled,
         'ios' => $campaign->ios_enabled,
+        'macos' => $campaign->macos_enabled ?? true,
+        'windows' => $campaign->windows_enabled ?? true,
     ])));
 @endphp
 
@@ -146,11 +148,14 @@
 
             <div>
                 <label class="radio-inline"><input type="radio" name="os_mode" value="all" @checked($osMode === 'all')> All operating systems</label>
-                <label class="radio-inline"><input type="radio" name="os_mode" value="specific" @checked($osMode === 'specific')> Specific operating systems (mobile / tablet)</label>
+                <label class="radio-inline"><input type="radio" name="os_mode" value="specific" @checked($osMode === 'specific')> Specific operating systems</label>
             </div>
             <div data-show-when="os_mode=specific">
                 <label class="checkbox-inline"><input type="checkbox" name="operating_systems[]" value="android" @checked(in_array('android', $operatingSystems, true))> Android</label>
                 <label class="checkbox-inline"><input type="checkbox" name="operating_systems[]" value="ios" @checked(in_array('ios', $operatingSystems, true))> iOS</label>
+                <label class="checkbox-inline"><input type="checkbox" name="operating_systems[]" value="macos" @checked(in_array('macos', $operatingSystems, true))> Mac</label>
+                <label class="checkbox-inline"><input type="checkbox" name="operating_systems[]" value="windows" @checked(in_array('windows', $operatingSystems, true))> Windows</label>
+                <p class="help-block">Linux and unknown desktops see every desktop campaign.</p>
             </div>
         </div>
     </div>

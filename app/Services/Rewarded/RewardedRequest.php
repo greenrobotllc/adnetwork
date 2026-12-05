@@ -67,7 +67,9 @@ final readonly class RewardedRequest
             'ios' => DeviceContext::mobile(DeviceContext::OS_IOS),
             'ipados' => DeviceContext::tablet(DeviceContext::OS_IOS),
             'android' => DeviceContext::mobile(DeviceContext::OS_ANDROID),
-            default => DeviceContext::desktop(), // macOS, Catalyst, Windows, web, visionOS
+            'macos', 'catalyst' => DeviceContext::desktop(DeviceContext::OS_MACOS),
+            'windows' => DeviceContext::desktop(DeviceContext::OS_WINDOWS),
+            default => DeviceContext::desktop(), // web, visionOS
         };
     }
 }

@@ -57,7 +57,7 @@ class Campaign extends Model
     public const AD_SYNC_FIELDS = [
         'all_countries', 'countries', 'all_devices', 'desktop_enabled', 'mobile_enabled',
         'tablet_enabled', 'all_operating_systems', 'android_enabled', 'ios_enabled',
-        'bid_amount', 'whitelist_only', 'format',
+        'macos_enabled', 'windows_enabled', 'bid_amount', 'whitelist_only', 'format',
     ];
 
     /**
@@ -69,7 +69,7 @@ class Campaign extends Model
         'name', 'bid_amount', 'budget_amount', 'start_date', 'end_date',
         'all_countries', 'countries', 'all_devices', 'desktop_enabled', 'mobile_enabled',
         'tablet_enabled', 'all_operating_systems', 'android_enabled', 'ios_enabled',
-        'bid_range_low', 'bid_range_high', 'format', 'bid_cpm_micros', 'funding',
+        'macos_enabled', 'windows_enabled', 'bid_range_low', 'bid_range_high', 'format', 'bid_cpm_micros', 'funding',
     ];
 
     protected $attributes = [
@@ -102,6 +102,8 @@ class Campaign extends Model
             'all_operating_systems' => 'boolean',
             'android_enabled' => 'boolean',
             'ios_enabled' => 'boolean',
+            'macos_enabled' => 'boolean',
+            'windows_enabled' => 'boolean',
         ];
     }
 

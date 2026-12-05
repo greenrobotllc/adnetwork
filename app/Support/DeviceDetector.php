@@ -35,6 +35,10 @@ class DeviceDetector
             // Fall through to desktop for empty / invalid user agents.
         }
 
-        return DeviceContext::desktop();
+        return DeviceContext::desktop(match (true) {
+            str_contains($userAgent, 'Windows NT') => DeviceContext::OS_WINDOWS,
+            str_contains($userAgent, 'Macintosh') => DeviceContext::OS_MACOS,
+            default => DeviceContext::OS_OTHER,
+        });
     }
 }
